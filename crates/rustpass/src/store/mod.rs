@@ -207,6 +207,12 @@ impl Store {
         StoreBuilder::new().build(config_dir, master_key)
     }
 
+    /// Forbid plaintext config/identity writes for the lifetime of this store.
+    /// See [`Config::require_sealing`].
+    pub fn require_sealing(&self) {
+        self.config.require_sealing();
+    }
+
     /// Delegate for [`Config::config_dir`] — the root this store reads/writes its
     /// config + identity files relative to. The app shell derives per-repo
     /// subdirectory paths (`config_dir/repositories/<id>/`) from the device

@@ -309,6 +309,25 @@ pub(crate) async fn exists_or_err(path: &std::path::Path) -> Result<bool, rustpa
         .map_err(rustpass::Error::from)
 }
 
+/// Whether this platform must never store config or identity in plaintext.
+/// Android always has a Keystore, so a missing key there means the Keystore
+/// failed; desktop has no equivalent and stores plaintext by design.
+const SEALING_REQUIRED: bool = cfg!(target_os = "android");
+
+/// The single `Store` constructor for app code. With `sealing_required` a
+/// keyless store refuses writes instead of falling back to plaintext.
+fn build_store(
+    config_dir: std::path::PathBuf,
+    master_key: Option<[u8; 32]>,
+    sealing_required: bool,
+) -> Arc<Store> {
+    let store = Store::new(config_dir, master_key);
+    if sealing_required {
+        store.require_sealing();
+    }
+    Arc::new(store)
+}
+
 /// Construct one registry facade: a `Store` rooted at
 /// `config_dir/repositories/<id>/` sharing the auth-free master key. The
 /// single construction path for every registry-population site (`init_state`,
@@ -319,10 +338,11 @@ pub(crate) fn build_repo_facade(
     master_key: Option<[u8; 32]>,
     id: &registry::RepoId,
 ) -> Arc<Store> {
-    Arc::new(Store::new(
+    build_store(
         repositories_dir(config_dir).join(id.as_str()),
         master_key,
-    ))
+        SEALING_REQUIRED,
+    )
 }
 
 /// Seed every registry facade for use: transfer the device facade's seal keys
@@ -474,7 +494,8 @@ async fn retrieve_master_or_none<R: Runtime>(ks: &Keystore<R>) -> Option<[u8; 32
 /// Returns `None` on desktop (no Keystore), if generation/sealing fails, OR if a
 /// key slot is already present — an **absent** slot is the only mint path. A
 /// present-but-malformed slot is NOT minted over (it may have envelopes sealed
-/// under it, so minting would orphan them); the caller degrades to passthrough.
+/// under it, so minting would orphan them); the store then refuses to write (see
+/// [`build_store`]) rather than falling back to plaintext.
 /// A key that cannot be sealed is discarded rather than used unpersisted, so it
 /// can never orphan later envelopes behind a key the next run won't have.
 pub(crate) async fn provision_master<K: KvKeystore>(ks: &K) -> Option<[u8; 32]> {
@@ -522,7 +543,11 @@ async fn startup_master_key<R: Runtime>(ks: &Keystore<R>) -> (Option<[u8; 32]>, 
             if app_lock_enabled {
                 None
             } else {
-                provision_master(ks).await
+                let key = provision_master(ks).await;
+                if key.is_none() && SEALING_REQUIRED {
+                    log::error!("keystore: no at-rest master key; refusing all config writes");
+                }
+                key
             }
         }
     };
@@ -830,7 +855,7 @@ pub fn run() {
                 config_dir.display(),
                 app_lock_enabled,
             );
-            let store = Arc::new(Store::new(config_dir.clone(), master_key));
+            let store = build_store(config_dir.clone(), master_key, SEALING_REQUIRED);
             let app_config = tauri::async_runtime::block_on(AppConfigStore::new(&config_dir));
             app_config.set_store(Arc::clone(&store));
             // Load the sealed config into the caches so the init scripts below

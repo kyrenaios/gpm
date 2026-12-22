@@ -56,6 +56,9 @@ impl Store {
         cancel: Option<CancelToken>,
         progress: Option<ProgressSender>,
     ) -> Result<(), Error> {
+        // Setup clears the old config first: refuse up front if the result could
+        // not be stored encrypted, before anything is deleted or downloaded.
+        self.config.ensure_sealable()?;
         let repo_dir = self.config.config_dir().join("repo");
         self.config.clear_all().await?;
 
@@ -126,6 +129,9 @@ impl Store {
         let none_auth = GitAuth::None;
         let auth = if has_url { auth } else { &none_auth };
 
+        // Setup clears the old config first: refuse up front if the result could
+        // not be stored encrypted, before anything is deleted or downloaded.
+        self.config.ensure_sealable()?;
         let repo_dir = self.config.config_dir().join("repo");
         // Remove the repo dir first, then clear the config — mirroring the
         // failure-cleanup order below. If remove_dir_all fails we leave the
@@ -275,6 +281,9 @@ impl Store {
         let none_auth = GitAuth::None;
         let auth = if has_url { auth } else { &none_auth };
 
+        // Setup clears the old config first: refuse up front if the result could
+        // not be stored encrypted, before anything is deleted or downloaded.
+        self.config.ensure_sealable()?;
         let repo_dir = self.config.config_dir().join("repo");
         // Remove the repo dir first, then clear the config — mirroring the
         // failure-cleanup order below.
@@ -426,6 +435,9 @@ impl Store {
             .crypto()?
             .identity_recipient(identity, identity_passphrase)?;
 
+        // Setup clears the old config first: refuse up front if the result could
+        // not be stored encrypted, before anything is deleted or downloaded.
+        self.config.ensure_sealable()?;
         let repo_dir = self.config.config_dir().join("repo");
         self.config.clear_all().await?;
 

@@ -10,8 +10,6 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use rustpass::Store;
-
 use crate::app_config::{AppConfigStore, PeekOutcome};
 use crate::migrations::APP_CONFIG_SCHEMA_VERSION;
 
@@ -56,7 +54,11 @@ pub(crate) async fn app_context(config_dir: &Path, master_key_b64: &str) -> Head
     // The device facade (rooted at config_dir) reads the sealed merged
     // `app.json` (the registry + behavior). The per-repo facades are built by
     // the caller at `repositories/<id>/`.
-    let device = Arc::new(Store::new(config_dir.to_path_buf(), Some(master_key)));
+    let device = crate::build_store(
+        config_dir.to_path_buf(),
+        Some(master_key),
+        crate::SEALING_REQUIRED,
+    );
     device.set_vault_key(None);
     app_cfg.set_store(Arc::clone(&device));
     if matches!(

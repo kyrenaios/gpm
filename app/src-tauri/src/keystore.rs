@@ -808,4 +808,44 @@ mod tests {
         assert!(crate::provision_master(&mock).await.is_none());
         assert!(mock.stores.lock().unwrap().is_empty());
     }
+
+    /// The full leak path: the Keystore errors at startup, so provisioning
+    /// yields no key. A store built for Android must then refuse setup and leave
+    /// nothing on disk, while desktop keeps its documented plaintext mode.
+    #[tokio::test]
+    async fn keystore_failure_refuses_plaintext_setup() {
+        let mock = MockKeystore::new().with_retrieve(Err(KeystoreError {
+            code: "KEYSTORE_FAILED".to_string(),
+            message: String::new(),
+        }));
+        let key = crate::provision_master(&mock).await;
+        assert!(key.is_none(), "a failing slot must not be minted over");
+
+        let (identity, recipient) = {
+            let _crypto = crate::tests::crypto_permit().await;
+            crate::tests::generate_test_keypair()
+        };
+        let remote = crate::tests::create_bare_repo(&[("a.age", b"pw\n")], &recipient);
+        let url = remote.path().to_str().expect("utf-8 path");
+        let auth = rustpass::GitAuth::from_pat("dummy-pat");
+
+        let dir = tempfile::tempdir().unwrap();
+        let store = crate::build_store(dir.path().to_path_buf(), key, true);
+        let err = store
+            .configure(url, &auth, &identity, None)
+            .await
+            .expect_err("keyless Android setup must fail");
+        assert_eq!(err.code, "SEAL_KEY_UNAVAILABLE");
+        let err = store.save_identity(&identity, None).await.unwrap_err();
+        assert_eq!(err.code, "SEAL_KEY_UNAVAILABLE");
+        for name in ["identity", "repo.json", "repo"] {
+            assert!(!dir.path().join(name).exists(), "{name} must not exist");
+        }
+
+        let desktop = tempfile::tempdir().unwrap();
+        crate::build_store(desktop.path().to_path_buf(), None, false)
+            .save_identity(&identity, None)
+            .await
+            .expect("desktop passthrough is unchanged");
+    }
 }

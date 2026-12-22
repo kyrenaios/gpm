@@ -135,6 +135,11 @@ pub(crate) struct Seal {
     /// without taking the key's [`RwLock`]; it only ever flips `false → true`,
     /// so any read is conservative.
     ever_keyed: AtomicBool,
+    /// Monotonic: latched by [`Seal::require_key`] on platforms that must never
+    /// store plaintext. Closes the gap `ever_keyed` cannot see — a process that
+    /// *starts* keyless because the platform keystore failed is otherwise
+    /// indistinguishable from desktop passthrough.
+    key_required: AtomicBool,
 }
 
 impl fmt::Debug for Seal {
@@ -147,6 +152,7 @@ impl fmt::Debug for Seal {
         f.debug_struct("Seal")
             .field("key", &redacted)
             .field("ever_keyed", &self.ever_keyed.load(Ordering::Relaxed))
+            .field("key_required", &self.key_required.load(Ordering::Relaxed))
             .finish()
     }
 }
@@ -157,7 +163,46 @@ impl Seal {
         Self {
             key: RwLock::new(master_key.map(Zeroizing::new)),
             ever_keyed: AtomicBool::new(master_key.is_some()),
+            key_required: AtomicBool::new(false),
         }
+    }
+
+    /// Permanently disable passthrough for this seal: from now on
+    /// [`seal`](Self::seal) fails with [`ErrorCode::SealKeyUnavailable`] when no
+    /// key is present instead of returning plaintext. Reading is unaffected, so
+    /// pre-encryption plaintext files can still be migrated.
+    pub(crate) fn require_key(&self) {
+        self.key_required.store(true, Ordering::Release);
+    }
+
+    /// Check that [`seal`](Self::seal) would not refuse for want of a key — lets
+    /// a caller fail before doing destructive or slow work.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorCode::SealKeyUnavailable`] when the key is missing and
+    /// passthrough is not permitted.
+    pub(crate) fn ensure_sealable(&self) -> Result<(), Error> {
+        if self.has_key() {
+            return Ok(());
+        }
+        if self.ever_keyed.load(Ordering::Acquire) {
+            // A key was injected once but is wiped now (app-lock engaged) —
+            // refuse to write plaintext where an envelope is expected.
+            return Err(Error::new(
+                ErrorCode::SealKeyUnavailable,
+                "At-rest master key is wiped — unlock the app before writing",
+            ));
+        }
+        if self.key_required.load(Ordering::Acquire) {
+            return Err(Error::new(
+                ErrorCode::SealKeyUnavailable,
+                "This device's secure key storage is unavailable, so nothing was saved. \
+                 Restart the app; if this keeps happening, clear the app's data in \
+                 system settings and set it up again.",
+            ));
+        }
+        Ok(())
     }
 
     /// Replace the master key. `None` wipes it — passthrough on desktop/tests,
@@ -201,8 +246,9 @@ impl Seal {
 
     /// Seal `plaintext` for the named slot into an seal envelope.
     ///
-    /// In passthrough mode (`None` key, and no key was ever injected —
-    /// desktop/tests) the plaintext is returned unchanged. If a key was injected
+    /// In passthrough mode (`None` key, no key was ever injected, and
+    /// [`require_key`](Self::require_key) was not called — desktop/tests) the
+    /// plaintext is returned unchanged. If a key was injected
     /// once and is now `None` (app-lock wiped it), this refuses with
     /// [`ErrorCode::SealKeyUnavailable`] rather than silently downgrading an
     /// on-disk envelope to plaintext — the last line of defense behind the
@@ -219,16 +265,10 @@ impl Seal {
             .read()
             .map_err(|_| Error::new(ErrorCode::StoreError, "seal key lock poisoned"))?;
         let Some(key) = guard.as_ref() else {
-            if self.ever_keyed.load(Ordering::Acquire) {
-                // A key was injected once but is wiped now (app-lock engaged) —
-                // refuse to write plaintext where an envelope is expected.
-                return Err(Error::new(
-                    ErrorCode::SealKeyUnavailable,
-                    "At-rest master key is wiped — unlock the app before writing",
-                ));
-            }
-            // Desktop/test passthrough: no key was ever set, so no envelope
-            // exists on disk; plaintext as-is.
+            drop(guard);
+            self.ensure_sealable()?;
+            // Desktop/test passthrough: no key was ever set and none is
+            // required, so no envelope exists on disk; plaintext as-is.
             return Ok(plaintext.to_vec());
         };
 
@@ -513,6 +553,25 @@ mod tests {
         // the ever_keyed latch must not break the no-encryption platform path.
         let ar = Seal::new(None);
         assert!(!is_envelope(&ar.seal("repo_config", b"x").unwrap()));
+    }
+
+    #[test]
+    fn seal_refuses_plaintext_when_key_required_but_never_present() {
+        // Android with a failed Keystore: the process starts keyless. Without
+        // the requirement this is desktop passthrough and would leak plaintext.
+        let ar = Seal::new(None);
+        ar.require_key();
+        let err = ar.seal("identity", b"AGE-SECRET-KEY-1...").unwrap_err();
+        assert_eq!(err.code, "SEAL_KEY_UNAVAILABLE");
+        assert!(ar.ensure_sealable().is_err());
+
+        // Legacy plaintext stays readable, so migration still works...
+        assert_eq!(ar.unseal("identity", b"legacy").unwrap(), b"legacy");
+
+        // ...and a key arriving later (app unlock) restores normal sealing.
+        ar.set_key(Some(generate_master_key().unwrap()));
+        assert!(ar.ensure_sealable().is_ok());
+        assert!(is_envelope(&ar.seal("identity", b"x").unwrap()));
     }
 
     #[test]

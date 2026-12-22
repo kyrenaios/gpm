@@ -23,6 +23,14 @@ credentials, trust set, or identity. The same authenticated encryption gives the
 **integrity**: a modified `repo.json` (flipping the verification mode, injecting an attacker signing
 key) or a swapped `identity` fails the auth tag and is rejected, not silently accepted.
 
+**A missing key never means plaintext on Android.** Desktop stores these files unencrypted by design
+because it has no Keystore. On Android a missing key means the Keystore failed, so gpm refuses to
+write — setup stops with an error before anything is saved — instead of falling back to the desktop
+behavior. It also does not mint a replacement on its own: Android can report a key as absent during
+a transient Keystore failure, and replacing it would orphan good data. Recovery from a permanent
+failure is clearing the app's data and setting up again. Backup and device-to-device transfer are
+disabled for the same reason: Keystore keys do not travel, so a restored copy could never be opened.
+
 The auth-free master key is loaded at app startup, **always — including while App Lock is engaged**
 (R074): it seals the merged `app.json`, which must be readable at first paint so the pinned
 language/theme bake into the WebView before the window is created. This is safe because the

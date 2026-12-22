@@ -192,6 +192,26 @@ impl Config {
         }
     }
 
+    /// Permanently forbid plaintext writes through either seal (see
+    /// [`Seal::require_key`]). Called by the app on platforms with a hardware
+    /// keystore, where a missing key means the keystore failed — not that the
+    /// platform stores plaintext by design.
+    pub fn require_sealing(&self) {
+        self.master_seal.require_key();
+        self.vault_seal.require_key();
+    }
+
+    /// Check that config and identity writes can be sealed right now.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorCode::SealKeyUnavailable`] if either seal would refuse a
+    /// write for want of a key.
+    pub fn ensure_sealable(&self) -> Result<(), Error> {
+        self.master_seal.ensure_sealable()?;
+        self.vault_seal.ensure_sealable()
+    }
+
     /// Replace the seal master key at runtime. Used by the app-launch
     /// biometric lock to inject the key after the unlock prompt (retrieved from
     /// the biometric-gated Keystore) and to wipe it (`None`) when the process is
