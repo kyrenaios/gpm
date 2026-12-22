@@ -150,7 +150,7 @@ defineExpose({ reset });
 
   <!-- Generate key -->
   <template v-if="showKeygen && sshKeySource === 'generate'">
-    <div class="flex flex-col gap-1">
+    <div class="flex flex-col gap-1 my-2">
       <BaseSegmentedControl
         name="ssh-key-kind"
         :model-value="sshKeyKind"
