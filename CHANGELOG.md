@@ -30,6 +30,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Background sync actually syncs.** On Android the periodic sync started on schedule but gave up
+  before contacting your server.
 - **Turning on App Lock can no longer cost you your key.** If gpm was killed in the moment after App
   Lock was enabled, the store could become unreadable.
 - **Android autofill fills in your login again.** On recent Android versions, picking an entry

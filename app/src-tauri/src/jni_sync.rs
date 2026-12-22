@@ -128,7 +128,8 @@ async fn sync_registered_repositories(
         if store.migrate_repo_seal().await.is_err() {
             continue;
         }
-        if store.resolve_storage().await.is_err() {
+        // A pull needs both: it asks the crypto backend for the secret extension.
+        if store.resolve_storage().await.is_err() || store.resolve_crypto().await.is_err() {
             continue;
         }
         if !store.is_repo_ready() {
@@ -359,5 +360,42 @@ mod tests {
             ),
             "schema < current must skip (mid-migrate): {res:?}"
         );
+    }
+
+    /// The one path that matters: a configured repository is really pulled.
+    /// Every other test here ends at a gate, which hid a worker that could never
+    /// sync anything.
+    #[tokio::test]
+    async fn pulls_a_configured_repository() {
+        const ID: &str = "0123456789abcdef0123456789abcdef";
+        let dir = tempfile::TempDir::new().expect("tempdir");
+        let master = rustpass::seal::generate_master_key().unwrap();
+        let _crypto = crate::tests::crypto_permit().await;
+        let (identity, recipient) = crate::tests::generate_test_keypair();
+        let remote = crate::tests::create_bare_repo(&[("a.age", b"pw\n")], &recipient);
+        let repo_dir = dir.path().join("repositories").join(ID);
+        std::fs::create_dir_all(&repo_dir).unwrap();
+        Store::new(repo_dir, Some(master))
+            .configure(
+                remote.path().to_str().unwrap(),
+                &rustpass::GitAuth::None,
+                &identity,
+                None,
+            )
+            .await
+            .expect("configure");
+        let cfg = crate::app_config::AppConfig {
+            schema_version: crate::migrations::APP_CONFIG_SCHEMA_VERSION,
+            repositories: vec![ID.to_string()],
+            background_sync: BackgroundSyncCadence::Hours1,
+            ..Default::default()
+        };
+        Store::new(dir.path().to_path_buf(), Some(master))
+            .save_app_config(&serde_json::to_vec(&cfg).unwrap())
+            .await
+            .unwrap();
+
+        let res = run_headless_sync(dir.path().to_path_buf(), crate::B64.encode(master)).await;
+        assert!(matches!(res, BackgroundSyncResult::Ok { .. }), "{res:?}");
     }
 }
