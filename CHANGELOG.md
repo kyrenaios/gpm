@@ -23,6 +23,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Android autofill fills in your login again.** On recent Android versions, picking an entry
+  returned you to the app with the fields still empty.
 - Dropdown options now leave more space on both sides.
 - Dividers between rows on the Settings page are now straight instead of curving at the ends.
 

@@ -59,12 +59,12 @@ class GpmAutofillService : AutofillService() {
 
             // Auth-deferred dataset: null values + an auth IntentSender. The
             // extras are always set — Android 12+ crashes the fill flow on a
-            // null-extras auth intent — and the embedded intent needs
-            // NEW_TASK (the framework fires the sender from a service
-            // context).
+            // null-extras auth intent. Never add NEW_TASK: the framework
+            // starts the sender for a result from the target app's activity,
+            // and Android cancels the result of an activity launched into a
+            // new task, so the picked credentials would be dropped.
             val intent =
                 Intent(this, FillAuthActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putParcelableArrayListExtra(FillContract.EXTRA_AUTOFILL_IDS, ids)
                     .putStringArrayListExtra(FillContract.EXTRA_AUTOFILL_HINTS, hints)
             val sender =
