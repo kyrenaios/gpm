@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * The native fill surface (R056): a STRONG biometric gate before the list
- * (once per process — [VaultKeyCache]; entry names are store metadata), then
+ * (once per fill — the key lives only as long as this activity, so a later fill
+ * always re-prompts; entry names are store metadata), then
  * the full unsorted entry list + substring filter, decrypt via
  * [AutofillBridge], and the dataset auth-result round trip back into the
  * target app's focused fields. Never shows a password, never touches the
@@ -42,6 +43,13 @@ import kotlinx.coroutines.withContext
 class FillAuthActivity : AppCompatActivity() {
     private var targets: FillTargets<AutofillId>? = null
     private var masterKeyB64: String? = null
+
+    /**
+     * The vault key unsealed for THIS fill: one prompt covers both the list and
+     * the pick. Never shared across activities — a process-wide copy would let
+     * later fills skip the prompt after gpm itself had re-locked.
+     */
+    private var vaultKeyB64: String? = null
     private lateinit var adapter: ArrayAdapter<FillEntry>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,8 +76,8 @@ class FillAuthActivity : AppCompatActivity() {
         targets = HintScan.classify(ids.zip(hints) { id, hint -> FieldHints(id, listOf(hint)) })
         buildUi()
         // The entry list is store metadata: with App Lock on it sits behind
-        // the same biometric wall as the in-app list. The gate is cheap after
-        // the first fill — a cache hit never re-prompts.
+        // the same biometric wall as the in-app list. The pick that follows
+        // reuses the key, so a fill costs one prompt.
         if (VaultBootstrap.isVaultSealed(this)) {
             resolveVaultKey { loadList() }
         } else {
@@ -126,10 +134,10 @@ class FillAuthActivity : AppCompatActivity() {
 
     // ---------------------------------------------------- vault + decrypt ----
 
-    /** Cache hit → no prompt; App Lock off → no key needed; else prompt. */
+    /** Already unsealed for this fill → no prompt; App Lock off → no key needed; else prompt. */
     private fun resolveVaultKey(then: (String) -> Unit) {
-        VaultKeyCache.get()?.let { cached ->
-            then(cached)
+        vaultKeyB64?.let { key ->
+            then(key)
             return
         }
         if (!VaultBootstrap.isVaultSealed(this)) {
@@ -150,7 +158,7 @@ class FillAuthActivity : AppCompatActivity() {
         VaultBootstrap.unsealVaultKey(
             this,
             onUnsealed = { keyB64 ->
-                VaultKeyCache.set(keyB64)
+                vaultKeyB64 = keyB64
                 then(keyB64)
             },
             onError = { _, _ -> finishCancelled() },
@@ -212,6 +220,12 @@ class FillAuthActivity : AppCompatActivity() {
             Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, builder.build()),
         )
         finish()
+    }
+
+    override fun onDestroy() {
+        vaultKeyB64 = null
+        masterKeyB64 = null
+        super.onDestroy()
     }
 
     /** Any abort path: cancel → close, no retry loop (the user re-taps). */

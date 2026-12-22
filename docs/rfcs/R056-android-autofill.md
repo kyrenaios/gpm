@@ -84,14 +84,13 @@ build; if it fails, the design pivots as above.
   The fill surface is therefore a dedicated plain (non-Tauri) activity in the app source set. This
   supersedes the PRD's reuse decision; the deviation and the follow-up plan are recorded in a
   follow-up RFC once the MVP ships — the PRD itself is not amended.
-- **Unlock once per process, gating the list.** The first entry into a cold fill surface (App Lock
-  on) runs the STRONG BiometricPrompt over the real vault key BEFORE the entry list loads — entry
-  names are store metadata and sit behind the same wall as the in-app list; the key is then cached
-  for the process lifetime, and later fills in the same process skip the prompt. This is a
-  deliberate relaxation of the immediate-wipe per-fill default the threat model describes — the
-  accepted v0 trade-off, with per-fill re-lock / idle TTL deferred to the security-balance pass. The
-  cache also does not wipe on an explicit in-app re-lock in the MVP (there is no lock signal
-  reaching the fill surface); closing that gap is the top candidate of the follow-up RFC.
+- **Unlock once per fill, gating the list.** Each fill (App Lock on) runs the STRONG BiometricPrompt
+  over the real vault key BEFORE the entry list loads — entry names are store metadata and sit
+  behind the same wall as the in-app list. The key is held by the fill activity, so the pick that
+  follows needs no second prompt, and it is dropped when the activity ends. An earlier process-wide
+  cache was removed: no lock signal reaches the fill surface, so it kept filling without a prompt
+  after gpm itself had re-locked. Following the idle/never lock modes (reusing an unlocked session)
+  stays a follow-up.
 - **No matching.** Every fill goes through the full entry list — unsorted paths, plus a substring
   type-to-filter. Sorting, recents, path/domain matching, and the learned app→entry map all remain
   future phases.
@@ -110,7 +109,7 @@ build; if it fails, the design pivots as above.
   standalone target app (`tools/autofill-target`, two hint-declared fields; its README documents the
   build) as the deterministic device-smoke target. Automated coverage follows the R077 pattern: host
   tests for the headless Rust cores, JVM tests for the Kotlin logic (hint-scan classification,
-  fill-value mapping, JSON contract round-trip, unlock cache).
+  fill-value mapping, JSON contract round-trip).
 
 ## Alternatives considered
 
@@ -155,8 +154,7 @@ bootstrap: the Autofill service reaches an initialized `Store` through the same 
 module the background-sync worker uses, so store reachability is inherited rather than re-proven
 (only the biometric identity unlock from a cold service process is still prototype-gated). Relates
 to `0042-identity-agent`: an autofill service is the clearest second consumer of unlocked-identity
-state outside the main activity — the pressure that RFC anticipates and defers (the MVP's
-process-lifetime identity cache is the first, smallest step in that direction) — and if the
+state outside the main activity — the pressure that RFC anticipates and defers — and if the
 milestone shows the service cannot reach the unlocked identity from a cold process, it forces the
 agent extraction 0042 parks. Builds on the at-rest AEAD sealing and app-launch biometric gate (their
 own RFCs shipped and were removed); the "new local plugin" framing an earlier draft of this RFC used

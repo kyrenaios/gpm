@@ -11,9 +11,9 @@
 //! `libgpm_lib.so` and are called by `xyz.yzx9.gpm.AutofillBridge` over JNI.
 //!
 //! Both cores are stateless per call — facades are rebuilt, nothing crosses
-//! calls. The Kotlin side owns the process-lifetime vault-key cache (the
-//! accepted R056 v0 trade-off); only the base64 vault key crosses JNI, and
-//! the identity file itself is unsealed here in Rust, never in Kotlin.
+//! calls. The Kotlin fill activity holds the vault key for the duration of one
+//! fill; only the base64 vault key crosses JNI, and the identity file itself is
+//! unsealed here in Rust, never in Kotlin.
 
 use std::path::PathBuf;
 
