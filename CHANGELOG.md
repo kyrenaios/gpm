@@ -28,6 +28,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- **gpm on Android never stores your key or access token unencrypted.** If the phone's secure key
+  storage failed — for example after restoring a backup onto a new phone — setup used to save them
+  in plain form without telling you. It now stops with an error and saves nothing. If the error
+  keeps coming back, clear gpm's app data in the system settings and set it up again. **If you set
+  gpm up after restoring or moving to a new phone, do that now, and replace your access token.**
+- **gpm no longer takes part in Android backups or phone-to-phone transfer.** A restored copy could
+  never be opened anyway; set gpm up again on a new phone.
+- **Copied passwords are marked as sensitive**, so Android hides them in the clipboard preview and
+  keyboards can leave them out of their clipboard history.
+- **Autofill asks for your fingerprint every time when App Lock is on.** Previously one unlock could
+  keep autofill open long after gpm itself had locked again.
 - **A half-typed access token no longer survives a lock.** The access-token page's replace field
   kept its contents behind the lock screen; it now clears the moment the app locks — and if a draft
   was actually lost, the same post-unlock notice other forms show appears there too.
