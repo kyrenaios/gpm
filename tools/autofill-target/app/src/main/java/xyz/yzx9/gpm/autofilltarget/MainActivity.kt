@@ -24,7 +24,7 @@ class MainActivity : Activity() {
         root.addView(
             EditText(this).apply {
                 hint = "Username"
-                autofillHints = arrayOf("username")
+                setAutofillHints("username")
             },
         )
         root.addView(
@@ -32,7 +32,7 @@ class MainActivity : Activity() {
                 hint = "Password"
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or
                     android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-                autofillHints = arrayOf("password")
+                setAutofillHints("password")
             },
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
