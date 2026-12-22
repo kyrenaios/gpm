@@ -23,6 +23,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Turning on App Lock can no longer cost you your key.** If gpm was killed in the moment after App
+  Lock was enabled, the store could become unreadable.
 - **Android autofill fills in your login again.** On recent Android versions, picking an entry
   returned you to the app with the fields still empty.
 - Dropdown options now leave more space on both sides.

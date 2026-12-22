@@ -39,6 +39,7 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.IOException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -286,10 +287,14 @@ class KeystorePlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun storeCipherData(prefs: SharedPreferences, iv: ByteArray, ciphertext: ByteArray) {
         val (ivB64, ctB64) = encodeBlob(iv, ciphertext)
-        prefs.edit().apply {
-            putString(PREF_IV, ivB64)
-            putString(PREF_CT, ctB64)
-        }.apply()
+        // commit(), not apply(): the caller may re-encrypt data under this key as
+        // soon as we report success, so an async write lost to a process kill
+        // would leave that data permanently unreadable.
+        val saved = prefs.edit()
+            .putString(PREF_IV, ivB64)
+            .putString(PREF_CT, ctB64)
+            .commit()
+        if (!saved) throw IOException("sealed value not persisted")
     }
 
     /** The stored (iv, ciphertext) pair for [prefs], or null if nothing is sealed. */
