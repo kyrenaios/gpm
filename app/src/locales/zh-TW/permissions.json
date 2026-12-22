@@ -1,0 +1,40 @@
+{
+  "title": "權限與資料",
+  "intro": "gpm 會存取裝置上的哪些內容、為什麼需要，以及可以在哪裡變更。",
+  "groups": {
+    "adjustable": "你可以變更的權限",
+    "informational": "資料存取說明"
+  },
+  "loading": "檢查中…",
+  "notifications": {
+    "title": "通知",
+    "body": "密碼留在剪貼簿時會顯示常駐通知，方便你提早清除。",
+    "granted": "已啟用",
+    "blocked": "已關閉",
+    "failed": "無法開啟通知設定"
+  },
+  "biometric": {
+    "title": "生物辨識解鎖",
+    "body": "使用指紋或臉孔解鎖 gpm，不必輸入密語。",
+    "available": "可以使用",
+    "enabled": "已啟用",
+    "noEnrollment": "尚未註冊，輕觸即可設定",
+    "weakEnrolled": "需要 Class 3，輕觸即可設定",
+    "unavailable": "這部裝置不支援",
+    "failed": "無法開啟安全性設定",
+    "enableLink": "在「鎖定與身分」中開啟",
+    "manageLink": "在「鎖定與身分」中管理"
+  },
+  "clipboard": {
+    "title": "剪貼簿",
+    "body": "將密碼複製到剪貼簿，讓你可以貼到其他地方；時間到後會自動清除。Android 沒有針對此功能提供個別權限。"
+  },
+  "network": {
+    "title": "網路",
+    "body": "只會連線到你設定用於同步的 git 遠端，絕不會連線到 gpm 的伺服器。"
+  },
+  "files": {
+    "title": "檔案",
+    "body": "只有在你選擇檔案時才會讀取（例如匯入身分），絕不會掃描你的儲存空間。"
+  }
+}

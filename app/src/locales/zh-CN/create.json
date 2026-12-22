@@ -29,6 +29,24 @@
   "yamlMarkerBlocked": "以 '---' 开头的行属于旧版 gopass YAML 格式，gpm 只会只读显示——请删除 '---' 行以创建可编辑的条目",
   "genFailed": "无法生成密码",
   "presetsFailed": "无法加载预设",
+  "presets": {
+    "website": {
+      "label": "网站登录",
+      "fields": {
+        "url": "网站地址",
+        "username": "用户名",
+        "password": "密码"
+      }
+    },
+    "pin": {
+      "label": "PIN 码（数字）",
+      "fields": {
+        "authority": "机构",
+        "application": "用途",
+        "password": "PIN 码"
+      }
+    }
+  },
   "saved": "✓ 已保存（提交 {commit}）",
   "saveBlocked": "保存被阻止：远程仓库在 Enforce 模式下未通过签名验证。请在历史记录中查看，然后拉取同步并重试。",
   "createFailed": "无法创建密钥",

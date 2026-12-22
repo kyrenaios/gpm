@@ -190,6 +190,24 @@ describe("SettingsGeneralPage", () => {
       expect(toast.toasts.value.some((t) => t.message.includes("Display language"))).toBe(true);
     });
 
+    it("offers and pins Traditional Chinese", async () => {
+      when("get_app_config", { locale: "zh-TW" });
+      const { wrapper } = mountWithApp(SettingsGeneralPage);
+      await flushPromises();
+
+      const picker = findLanguagePicker(wrapper)!;
+      expect(picker.props("modelValue")).toBe("zh-TW");
+      expect(picker.props("options")).toContainEqual({
+        label: "繁體中文（台灣）",
+        value: "zh-TW",
+      });
+      picker.vm.$emit("change", "zh-CN");
+      await flushPromises();
+      picker.vm.$emit("change", "zh-TW");
+      await flushPromises();
+      expect(invoke).toHaveBeenCalledWith("set_locale_pref", { locale: "zh-TW" });
+    });
+
     it("rolls back to the prior selection when persisting fails", async () => {
       when("get_app_config", { locale: "en" }); // prior = en
       reject("set_locale_pref", { code: "CONFIG_ERROR", message: "no" });

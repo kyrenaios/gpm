@@ -1,0 +1,8 @@
+{
+  "title": "新增信任的金鑰",
+  "keyPlaceholder": "ssh-ed25519 AAAA… [註解]——或貼上 GPG 公鑰區塊",
+  "labelPlaceholder": "標籤（例如 Alice 的筆電）",
+  "saveKey": "儲存金鑰",
+  "addedToast": "✓ 已新增信任的簽署金鑰",
+  "addFailed": "無法新增金鑰"
+}

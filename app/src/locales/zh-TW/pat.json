@@ -1,0 +1,19 @@
+{
+  "title": "個人存取權杖",
+  "description": "讓 gpm 透過 HTTPS 向 git 版本庫驗證身分。權杖已儲存，此處僅顯示遮蔽後的預覽。",
+  "previewLabel": "目前的權杖",
+  "noToken": "尚未設定權杖。",
+  "loadFailed": "無法載入設定",
+  "maskedHelp": "僅顯示開頭與結尾的字元。如需完整內容，請在 git 代管服務上重新建立權杖。",
+  "replaceLabel": "新的權杖",
+  "replacePlaceholder": "貼上權杖",
+  "replace": "更換權杖",
+  "verifying": "驗證中…",
+  "replaceToast": "已更新權杖",
+  "replaceFailed": "無法更新權杖",
+  "verifyFailed": "無法使用該權杖通過驗證。請確認權杖有效且尚未過期，然後再試一次。",
+  "clear": "清除權杖",
+  "clearConfirm": "要移除儲存的權杖嗎？之後同步時，需要新的權杖或 SSH 金鑰才能推送。",
+  "clearToast": "已移除權杖",
+  "clearFailed": "無法移除權杖"
+}

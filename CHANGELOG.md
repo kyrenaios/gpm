@@ -16,6 +16,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   working.
 - **Post-quantum age keys (ML-KEM-768 + X25519).** Open and edit stores that use `age1pq1…`
   recipients, or create a new one. All recipients of a store must be of the same kind.
+- **Traditional Chinese (Taiwan).** gpm is now available in 繁體中文（台灣）, including the Android
+  autofill screen. Under “System default”, devices set to Traditional Chinese (Taiwan, Hong Kong or
+  Macau) now use it instead of Simplified Chinese; you can still pick 简体中文 in Settings.
 - **SSH key rotation.** The SSH key screen can now **replace** a stored key in place: paste a new
   private key (with its passphrase) or generate a fresh keypair right there. The new key is checked
   against your git server before anything is saved, so a mistyped, malformed, or revoked key is
@@ -30,6 +33,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The signature verification modes and the built-in “Website login” and “PIN” templates now follow
+  the display language instead of always showing in English.
 - gpm no longer asks for a passphrase after you save an entry in a store that has none.
 - **Background sync actually syncs.** On Android the periodic sync started on schedule but gave up
   before contacting your server.

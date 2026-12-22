@@ -94,11 +94,11 @@ class VaultBootstrapTest {
     }
 
     @Test
-    fun promptInfoIsStrongOnlyWithFallbackStrings() {
-        val info = VaultBootstrap.promptInfo()
+    fun promptInfoUsesThePlatformCancelLabel() {
+        val info = VaultBootstrap.promptInfo(ctx)
         // The builder's getters exist from androidx.biometric 1.1.0.
         assertEquals("gpm", info.title)
-        assertEquals("Cancel", info.negativeButtonText)
+        assertEquals(ctx.getString(android.R.string.cancel), info.negativeButtonText)
     }
 
     @Test

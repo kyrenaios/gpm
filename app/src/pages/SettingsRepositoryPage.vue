@@ -150,18 +150,15 @@ const trustedKeyRows = computed<
   ];
 });
 
-// Verification-mode pills (labels capitalize via CSS to match the prior look).
+// Verification-mode pills.
 // Ordered most-secure → least-secure (left → right) to match the AutoLock
 // convention: the riskier "off" sits rightmost, aligned with the other settings.
-const VERIFY_MODES: {
-  label: VerifyMode;
-  value: VerifyMode;
-  labelClass: string;
-}[] = (["enforce", "audit", "off"] as VerifyMode[]).map((m) => ({
-  label: m,
-  value: m,
-  labelClass: "capitalize",
-}));
+const verifyModes = computed<{ label: string; value: VerifyMode }[]>(() =>
+  (["enforce", "audit", "off"] as VerifyMode[]).map((m) => ({
+    label: t(`settings.auth.modes.${m}`),
+    value: m,
+  })),
+);
 
 async function loadAuthConfig() {
   try {
@@ -530,7 +527,7 @@ onMounted(() => {
             name="verify-mode"
             :legend="t('settings.auth.legend')"
             :model-value="authConfig.mode"
-            :options="VERIFY_MODES"
+            :options="verifyModes"
             :disabled="authLoading"
             @change="onModeChange"
           >

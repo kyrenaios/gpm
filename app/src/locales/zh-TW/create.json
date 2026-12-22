@@ -1,0 +1,58 @@
+{
+  "title": "新增項目",
+  "pickHint": "選擇要建立的項目類型，或產生一組單次使用的密碼。",
+  "loading": "載入中…",
+  "savedUnder": "儲存於",
+  "customLabel": "自訂項目",
+  "customHint": "自行決定路徑與內容",
+  "generateLabel": "產生密碼",
+  "generateHint": "複製隨機密碼，不儲存",
+  "generateAria": "產生密碼",
+  "passwordStyleAria": "密碼樣式",
+  "genRandom": "隨機",
+  "genMemorable": "好記",
+  "genPassphrase": "密碼短語",
+  "show": "顯示",
+  "hide": "隱藏",
+  "saving": "儲存中…",
+  "saveSecret": "儲存項目",
+  "cancelSave": "取消儲存",
+  "cancelSaveAria": "取消進行中的儲存作業",
+  "cancellingSave": "取消中…",
+  "saveCancelledNothingPublished": "已取消建立，未發布任何內容。",
+  "saveCancelledLocalStays": "已取消建立，變更會保留在本機，並於下次同步。",
+  "pathName": "路徑 / 名稱",
+  "pathPlaceholder": "例如 servers/db1",
+  "firstLineHint": "內容的第一行會作為密碼。",
+  "content": "內容",
+  "templateHint": "此位置套用了 .pass-template 範本，下方顯示的內容就是將會儲存的內容。",
+  "yamlMarkerBlocked": "以「---」開頭的行代表舊版 gopass YAML 項目，gpm 只能以唯讀方式顯示。請移除「---」行，以建立可編輯的項目",
+  "genFailed": "無法產生密碼",
+  "presetsFailed": "無法載入預設集",
+  "presets": {
+    "website": {
+      "label": "網站登入",
+      "fields": {
+        "url": "網站網址",
+        "username": "使用者名稱",
+        "password": "密碼"
+      }
+    },
+    "pin": {
+      "label": "PIN 碼（數字）",
+      "fields": {
+        "authority": "機構",
+        "application": "用途",
+        "password": "PIN 碼"
+      }
+    }
+  },
+  "saved": "✓ 已儲存（提交 {commit}）",
+  "saveBlocked": "儲存已封鎖：遠端在強制模式下未通過簽章驗證。請在歷史記錄中檢視，然後拉取同步並重試。",
+  "createFailed": "無法建立項目",
+  "adoptedRemote": "已採用遠端版本",
+  "keptMine": "✓ 已保留我的版本（提交 {head}）",
+  "keptTheirs": "✓ 已保留現有項目",
+  "remoteChanged": "遠端在你檢視之後又有變更，正在重新檢查…",
+  "resolveFailed": "無法解決分歧"
+}

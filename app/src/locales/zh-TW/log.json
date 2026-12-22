@@ -1,0 +1,21 @@
+{
+  "title": "記錄檔",
+  "refresh": "重整",
+  "clearConfirm": "要清除記錄檔嗎？此動作無法復原。",
+  "empty": "還沒有任何記錄。",
+  "loadFailed": "無法載入記錄檔。",
+  "clearFailed": "無法清除記錄檔。",
+  "cleared": "已清除記錄檔。",
+  "exportConfirm": "要匯出診斷套件嗎？內容包含完整記錄檔、你的顯示偏好設定與裝置資訊；若應用程式已解鎖，還會包含版本庫設定（遠端主機、提交身分、信任的公鑰）。存取權杖、SSH 金鑰與密語等機密欄位會以 [REDACTED] 取代。接下來你可以選擇儲存位置，請只分享給你信任的人。",
+  "exported": "已儲存診斷套件。",
+  "exportFailed": "無法匯出診斷套件。",
+  "verboseLegend": "詳細記錄",
+  "verboseRemaining": "剩餘 {remaining}",
+  "verboseElapsedBadge": "已結束",
+  "verboseOffHint": "開啟後會記錄所有內容（Debug 層級）約 10 分鐘，方便附加到錯誤回報。",
+  "verboseElapsedHint": "詳細記錄時段已結束。在下次啟動或你手動關閉之前，記錄層級仍會維持在 Debug。",
+  "verboseActiveToast": "詳細記錄已開啟，下次啟動時會恢復為 Info（剩餘 {remaining}）。",
+  "verboseNotifTitle": "詳細記錄",
+  "verboseBootNotifBody": "仍在開啟中，下次啟動時會恢復為 Info（剩餘 {remaining}）。",
+  "verboseRevertedNotifBody": "已恢復為 Info，偵錯時段已結束。"
+}

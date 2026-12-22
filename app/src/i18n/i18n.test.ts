@@ -15,6 +15,7 @@ import {
   reconcileLocaleFromBackend,
   resolveBootLocale,
   setLocale,
+  SUPPORTED_LOCALES,
 } from "./index";
 
 type LocaleGlobals = { __GPM_LOCALE__?: string };
@@ -28,11 +29,21 @@ function setInjectedLocale(value: string | undefined): void {
 }
 
 describe("normalizeSupported", () => {
-  it("collapses Chinese variants to zh-CN", () => {
+  it("collapses Simplified Chinese variants to zh-CN", () => {
     expect(normalizeSupported("zh")).toBe("zh-CN");
     expect(normalizeSupported("zh-CN")).toBe("zh-CN");
     expect(normalizeSupported("zh-Hans-CN")).toBe("zh-CN");
-    expect(normalizeSupported("zh-TW")).toBe("zh-CN");
+    expect(normalizeSupported("zh-SG")).toBe("zh-CN");
+    expect(normalizeSupported("zh-Hans-HK")).toBe("zh-CN");
+  });
+
+  it("collapses Traditional Chinese variants to zh-TW", () => {
+    expect(normalizeSupported("zh-TW")).toBe("zh-TW");
+    expect(normalizeSupported("zh_TW")).toBe("zh-TW");
+    expect(normalizeSupported("zh-Hant")).toBe("zh-TW");
+    expect(normalizeSupported("zh-Hant-TW")).toBe("zh-TW");
+    expect(normalizeSupported("zh-HK")).toBe("zh-TW");
+    expect(normalizeSupported("zh-MO")).toBe("zh-TW");
   });
 
   it("collapses English variants to en", () => {
@@ -53,7 +64,8 @@ describe("isSupportedLocale", () => {
   it("accepts only the shipped locales", () => {
     expect(isSupportedLocale("en")).toBe(true);
     expect(isSupportedLocale("zh-CN")).toBe(true);
-    expect(isSupportedLocale("zh-TW")).toBe(false);
+    expect(isSupportedLocale("zh-TW")).toBe(true);
+    expect(isSupportedLocale("zh-HK")).toBe(false);
     expect(isSupportedLocale("fr")).toBe(false);
   });
 });
@@ -139,6 +151,44 @@ describe("setLocale", () => {
     );
     mergeSpy.mockRestore();
   });
+});
+
+describe("locale bundles", () => {
+  // Raw JSON: the i18n plugin precompiles a plain import, hiding placeholders.
+  const raw = import.meta.glob<string>("../locales/*/*.json", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  /** Flatten a bundle to `path → sorted placeholder names`. */
+  function placeholders(text: string): Record<string, string[]> {
+    const out: Record<string, string[]> = {};
+    const walk = (node: unknown, path: string): void => {
+      if (typeof node === "string") {
+        out[path] = [...new Set([...node.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
+      } else {
+        for (const [k, v] of Object.entries(node as object)) walk(v, path ? `${path}.${k}` : k);
+      }
+    };
+    walk(JSON.parse(text), "");
+    return out;
+  }
+  const english = Object.keys(raw).filter((p) => p.includes("/en/"));
+
+  it.each(SUPPORTED_LOCALES.filter((l) => l !== "en"))(
+    "%s has every English key and no unknown placeholder",
+    (locale) => {
+      expect(english.length).toBeGreaterThan(0);
+      for (const path of english) {
+        const source = placeholders(raw[path]);
+        const translated = placeholders(raw[path.replace("/en/", `/${locale}/`)] ?? "{}");
+        expect(Object.keys(translated).sort(), path).toEqual(Object.keys(source).sort());
+        for (const [key, names] of Object.entries(translated)) {
+          expect(source[key], `${path} ${key}`).toEqual(expect.arrayContaining(names));
+        }
+      }
+    },
+  );
 });
 
 describe("loadBundle", () => {

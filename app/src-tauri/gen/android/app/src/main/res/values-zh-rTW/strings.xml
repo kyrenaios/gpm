@@ -1,0 +1,12 @@
+<resources>
+    <string name="fill_filter_hint">篩選</string>
+    <string name="fill_empty_not_set_up">gpm 尚未設定完成。請開啟應用程式，完成密碼庫的設定。</string>
+    <string name="fill_empty_no_repo">還沒有版本庫。請開啟應用程式新增。</string>
+    <string name="fill_empty_open_app">密碼庫尚未就緒。請先開啟應用程式一次，然後再試一次。</string>
+    <string name="fill_empty_mid_migrate">gpm 正在完成更新。請先開啟應用程式一次，然後再試一次。</string>
+    <string name="fill_empty_no_entries">還沒有任何項目。</string>
+    <string name="fill_empty_passphrase">此密碼庫需要密語，但尚未儲存以供自動解鎖。請開啟 gpm 解鎖，然後再試一次。</string>
+    <string name="fill_empty_app_locked">無法完成解鎖。請開啟 gpm，然後再試一次。</string>
+    <string name="fill_empty_no_biometrics">無法使用指紋或臉孔解鎖。請重新註冊生物辨識，或開啟 gpm 調整應用程式鎖定。</string>
+    <string name="fill_error_generic">發生錯誤，請再試一次。</string>
+</resources>

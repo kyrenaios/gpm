@@ -29,6 +29,24 @@
   "yamlMarkerBlocked": "A line starting with '---' marks a legacy gopass YAML secret, which gpm shows read-only — remove the '---' line to create an editable entry",
   "genFailed": "Could not generate a password",
   "presetsFailed": "Failed to load presets",
+  "presets": {
+    "website": {
+      "label": "Website login",
+      "fields": {
+        "url": "Website URL",
+        "username": "Username",
+        "password": "Password"
+      }
+    },
+    "pin": {
+      "label": "PIN Code (numerical)",
+      "fields": {
+        "authority": "Authority",
+        "application": "Entity",
+        "password": "PIN"
+      }
+    }
+  },
   "saved": "✓ Saved (commit {commit})",
   "saveBlocked": "Save blocked: the remote failed signature verification under Enforce mode. Review in History, then pull to sync and retry.",
   "createFailed": "Failed to create secret",

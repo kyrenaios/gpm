@@ -82,7 +82,7 @@ const APP_CONFIG_FILE: &str = "app.json";
 
 /// Locales the app ships translations for. An explicit preference must be one
 /// of these; anything else degrades to the system-locale resolution.
-const SUPPORTED_LOCALES: [&str; 2] = ["en", "zh-CN"];
+const SUPPORTED_LOCALES: [&str; 3] = ["en", "zh-CN", "zh-TW"];
 
 /// The locale used when no preference is set and the system locale is neither
 /// English nor Chinese — keeps an unsupported system from rendering blank keys.
@@ -309,7 +309,7 @@ pub(crate) struct AppConfig {
     pub(crate) secure_screen_mode: Option<SecureScreenMode>,
     /// Display-language override. `None` (the default) means "track
     /// the system language" — the backend resolves the system locale at boot.
-    /// `Some("en")` / `Some("zh-CN")` pins the locale explicitly.
+    /// `Some("en")` / `Some("zh-CN")` / `Some("zh-TW")` pins the locale explicitly.
     /// `skip_serializing_if` keeps existing files (which predate this field)
     /// byte-identical on round-trip, so adding the field is non-breaking.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -897,14 +897,29 @@ fn validate_theme_mode(mode: Option<&str>) -> Result<(), Error> {
 }
 
 /// Map a BCP-47 system-locale tag (from `sys_locale::get_locale`) to one of the
-/// supported locale codes. Chinese variants collapse to `zh-CN`, English
-/// variants to `en`, anything else (or `None`) falls back to [`DEFAULT_LOCALE`].
+/// supported locale codes. Traditional Chinese (`Hant`, or a TW/HK/MO region
+/// without a script) maps to `zh-TW`, other Chinese to `zh-CN`, English to `en`,
+/// anything else (or `None`) to [`DEFAULT_LOCALE`]. Mirrors the frontend's
+/// `normalizeSupported` — keep them in sync.
 fn normalize_system_locale(raw: Option<&str>) -> String {
-    match raw {
-        Some(s) if s.to_ascii_lowercase().starts_with("zh") => "zh-CN".to_string(),
-        Some(s) if s.to_ascii_lowercase().starts_with("en") => "en".to_string(),
-        _ => DEFAULT_LOCALE.to_string(),
+    let tag = raw.unwrap_or_default().to_ascii_lowercase();
+    let mut subtags = tag.split(['-', '_']);
+    let language = subtags.next().unwrap_or_default();
+    let rest: Vec<&str> = subtags.collect();
+    match language {
+        // An explicit script outranks the region (`zh-Hans-HK` is Simplified).
+        "zh" if rest.contains(&"hans") => "zh-CN",
+        "zh" if rest
+            .iter()
+            .any(|s| matches!(*s, "hant" | "tw" | "hk" | "mo")) =>
+        {
+            "zh-TW"
+        }
+        "zh" => "zh-CN",
+        "en" => "en",
+        _ => DEFAULT_LOCALE,
     }
+    .to_string()
 }
 
 /// Serialize `value` to a JSON literal, escaped for an HTML `<script>` context.
@@ -1694,7 +1709,7 @@ impl AppConfigStore {
     }
 
     /// Set the display-language preference (`null` clears the override — track
-    /// system; `"en"` / `"zh-CN"` pin it). Mirrors `set_theme_mode`. The frontend
+    /// system; `"en"` / `"zh-CN"` / `"zh-TW"` pin it). Mirrors `set_theme_mode`. The frontend
     /// re-applies the locale on receipt.
     pub(crate) async fn set_locale(&self, locale: Option<String>) -> Result<AppConfig, Error> {
         validate_locale(locale.as_deref())?;
@@ -1794,7 +1809,7 @@ pub(crate) async fn set_secure_screen_mode(
 }
 
 /// Set the display-language preference and persist it. `locale: null` clears
-/// the override (track system); `"en"` / `"zh-CN"` pin it. Returns the updated
+/// the override (track system); `"en"` / `"zh-CN"` / `"zh-TW"` pin it. Returns the updated
 /// config. The frontend re-applies the locale on receipt.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
@@ -1977,13 +1992,14 @@ mod tests {
         assert!(validate_locale(None).is_ok());
         assert!(validate_locale(Some("en")).is_ok());
         assert!(validate_locale(Some("zh-CN")).is_ok());
+        assert!(validate_locale(Some("zh-TW")).is_ok());
     }
 
     #[tokio::test]
     async fn validate_locale_rejects_unknown() {
-        let err = validate_locale(Some("zh-TW")).unwrap_err();
+        let err = validate_locale(Some("zh-HK")).unwrap_err();
         assert_eq!(err.code, "CONFIG_ERROR");
-        assert!(err.message.contains("zh-TW"));
+        assert!(err.message.contains("zh-HK"));
         assert!(validate_locale(Some("fr")).is_err());
     }
 
@@ -2541,7 +2557,14 @@ mod tests {
         assert_eq!(normalize_system_locale(Some("zh")), "zh-CN");
         assert_eq!(normalize_system_locale(Some("zh-CN")), "zh-CN");
         assert_eq!(normalize_system_locale(Some("zh-Hans-CN")), "zh-CN");
-        assert_eq!(normalize_system_locale(Some("zh-TW")), "zh-CN");
+        assert_eq!(normalize_system_locale(Some("zh-SG")), "zh-CN");
+        assert_eq!(normalize_system_locale(Some("zh-Hans-HK")), "zh-CN");
+        assert_eq!(normalize_system_locale(Some("zh-TW")), "zh-TW");
+        assert_eq!(normalize_system_locale(Some("zh_TW")), "zh-TW");
+        assert_eq!(normalize_system_locale(Some("zh-Hant")), "zh-TW");
+        assert_eq!(normalize_system_locale(Some("zh-Hant-TW")), "zh-TW");
+        assert_eq!(normalize_system_locale(Some("zh-HK")), "zh-TW");
+        assert_eq!(normalize_system_locale(Some("zh-MO")), "zh-TW");
         // An unsupported system locale falls back to the default.
         assert_eq!(normalize_system_locale(Some("fr-FR")), "en");
     }
@@ -2612,7 +2635,7 @@ mod tests {
     fn locale_init_script_escapes_html_script_close_tag() {
         // A `</script>` in a planted locale must not break out of the HTML
         // <script> Tauri injects on older Android WebViews. resolved_locale only
-        // ever returns en/zh-CN, so this is purely defensive — mirroring the
+        // ever returns a supported code, so this is purely defensive — mirroring the
         // theme guard (prior learning: tauri-init-script-script-breakout). The
         // escape lives in the shared init_script_json.
         let payload = "</script><script>alert(1)</script>";

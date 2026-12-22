@@ -25,7 +25,7 @@ import BaseOnOffToggle from "@/components/base/BaseOnOffToggle.vue";
 import BaseSegmentedControl from "@/components/base/BaseSegmentedControl.vue";
 import BaseSelect from "@/components/base/BaseSelect.vue";
 import { useDialog, usePlatform, useSecureScreen, useToast, Z } from "@/composables";
-import { normalizeSupported, setLocale } from "@/i18n";
+import { isSupportedLocale, normalizeSupported, setLocale, type SupportedLocale } from "@/i18n";
 import { applyTheme, normalizeThemeMode, type ThemeMode } from "@/theme";
 import { Trash2 } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
@@ -39,12 +39,12 @@ const { t } = useI18n();
 
 // Display-language preference: "system" (track the device locale) or a pinned
 // locale. Loaded from app.json on mount; the picker applies it live.
-const localeSelection = ref<"system" | "en" | "zh-CN">("system");
+const localeSelection = ref<"system" | SupportedLocale>("system");
 
 async function loadLocalePref(): Promise<void> {
   try {
     const app = await getAppConfig();
-    localeSelection.value = app.locale === "en" || app.locale === "zh-CN" ? app.locale : "system";
+    localeSelection.value = app.locale && isSupportedLocale(app.locale) ? app.locale : "system";
   } catch {
     // No app config yet — leave "system".
   }
@@ -68,19 +68,19 @@ async function onLocaleChange(selection: string): Promise<void> {
       // (e.g. system = English but the UI stays Chinese after un-pinning).
       await setLocalePref(null);
       await setLocale(normalizeSupported(await resolvedLocale()));
-    } else if (selection === "en" || selection === "zh-CN") {
+    } else if (isSupportedLocale(selection)) {
       await setLocale(selection);
       await setLocalePref(selection);
     } else {
       return; // unknown option — ignore
     }
-    localeSelection.value = selection as "system" | "en" | "zh-CN";
+    localeSelection.value = selection;
     toast.success(t("settings.language.applied"));
   } catch {
     // The system branch clears the override before applying, so a failure
     // after the clear would leave pref.json cleared while the picker rolls
     // back to prev — restore prev's pin so a failed switch leaves no trace.
-    if (selection === "system" && (prev === "en" || prev === "zh-CN")) {
+    if (selection === "system" && prev !== "system") {
       try {
         await setLocalePref(prev);
       } catch {
@@ -319,7 +319,8 @@ onMounted(() => {
           :options="[
             { label: t('settings.language.system'), value: 'system' },
             { label: t('settings.language.english'), value: 'en' },
-            { label: t('settings.language.chinese'), value: 'zh-CN' },
+            { label: t('settings.language.chineseSimplified'), value: 'zh-CN' },
+            { label: t('settings.language.chineseTraditional'), value: 'zh-TW' },
           ]"
           @change="onLocaleChange"
         />

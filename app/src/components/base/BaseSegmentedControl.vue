@@ -9,7 +9,7 @@
 // group's labels must be unique.
 const props = withDefaults(
   defineProps<{
-    options: { label: string; value: T; labelClass?: string }[];
+    options: { label: string; value: T }[];
     legend?: string;
     name: string;
     modelValue: T;
@@ -48,7 +48,7 @@ function select(v: T) {
           :checked="isActive(opt.value)"
           @change="select(opt.value)"
         />
-        <span :class="opt.labelClass">{{ opt.label }}</span>
+        <span>{{ opt.label }}</span>
       </label>
     </div>
     <slot name="hint" />

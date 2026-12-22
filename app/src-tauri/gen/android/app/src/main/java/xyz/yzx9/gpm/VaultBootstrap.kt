@@ -126,14 +126,14 @@ object VaultBootstrap {
                     }
                 },
             )
-        prompt.authenticate(promptInfo(), BiometricPrompt.CryptoObject(cipher))
+        prompt.authenticate(promptInfo(activity), BiometricPrompt.CryptoObject(cipher))
     }
 
-    /** STRONG-only; the title/negative strings are the Rust fallback pair. */
-    internal fun promptInfo(): BiometricPrompt.PromptInfo =
+    /** STRONG-only; the negative button is the platform's localized "Cancel". */
+    internal fun promptInfo(context: Context): BiometricPrompt.PromptInfo =
         BiometricPrompt.PromptInfo.Builder()
             .setTitle("gpm")
-            .setNegativeButtonText("Cancel")
+            .setNegativeButtonText(context.getString(android.R.string.cancel))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
 

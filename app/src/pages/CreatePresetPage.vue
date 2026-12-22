@@ -43,7 +43,7 @@ import { useRoute, useRouter } from "vue-router";
 // cold deep-link to /create/preset/:id without a prior /create visit.
 void loadBundle(currentLocale(), "create");
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const route = useRoute();
 const activeRepo = useActiveRepo();
 const router = useRouter();
@@ -52,6 +52,12 @@ const { toast } = useToast();
 
 const presetId = String(route.params.presetId);
 const preset = ref<CreatePreset | null>(null);
+
+/** Localized field name; the backend's English label covers unknown presets. */
+function fieldLabel(f: PresetField): string {
+  const key = `create.presets.${presetId}.fields.${f.key}`;
+  return te(key) ? t(key) : f.label;
+}
 const presetsLoading = ref(true);
 
 const fields = ref<Record<string, string>>({});
@@ -237,7 +243,7 @@ useWipeOnLeave(wipeFields);
       <form class="flex flex-col gap-4" @submit.prevent="onSave">
         <div v-for="f in preset.fields" :key="f.key" class="flex flex-col gap-1">
           <label :for="`f-${f.key}`" class="text-sm font-medium">
-            {{ f.label }}<span v-if="f.required" aria-hidden="true">*</span>
+            {{ fieldLabel(f) }}<span v-if="f.required" aria-hidden="true">*</span>
           </label>
           <div class="field-row">
             <BaseInput

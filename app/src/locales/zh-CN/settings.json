@@ -22,7 +22,8 @@
     "description": "选择应用的显示语言。“跟随系统”将跟随你的设备语言。",
     "system": "跟随系统",
     "english": "English",
-    "chinese": "中文",
+    "chineseSimplified": "简体中文",
+    "chineseTraditional": "繁體中文（台灣）",
     "applied": "显示语言已更新",
     "failed": "无法保存显示语言 —— 请重试"
   },
@@ -226,6 +227,11 @@
     "unsaved": "未保存的更改",
     "description": "在每次拉取时校验 SSH 签名的提交，以检测被入侵的远端投递有效加密但内容错误的条目。",
     "legend": "验证",
+    "modes": {
+      "enforce": "强制",
+      "audit": "审计",
+      "off": "关闭"
+    },
     "offHint": "不验证。",
     "auditHint": "验证并警告，但始终拉取。",
     "enforceHint": "阻止未验证提交的拉取。",

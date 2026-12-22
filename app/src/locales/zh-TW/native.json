@@ -1,0 +1,21 @@
+{
+  "biometric": {
+    "subtitle": "驗證身分以存取 gpm",
+    "identity": {
+      "enrollTitle": "啟用生物辨識解鎖",
+      "unlockTitle": "解鎖 gpm",
+      "negative": "使用密語"
+    },
+    "appLock": {
+      "enrollTitle": "啟用應用程式鎖定",
+      "unlockTitle": "解鎖 gpm",
+      "negative": "取消"
+    }
+  },
+  "clipboard": {
+    "title": "gpm",
+    "autoClearBody": "輕觸即可清除 · {secs} 秒後自動清除",
+    "channelName": "剪貼簿",
+    "channelDescription": "當剪貼簿中有機密資料時通知你，方便你清除"
+  }
+}

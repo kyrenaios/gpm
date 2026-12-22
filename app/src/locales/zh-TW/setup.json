@@ -1,0 +1,156 @@
+{
+  "tagline": "gopass 密碼用戶端",
+  "mode": {
+    "label": "模式",
+    "clone": "Clone 現有的密碼庫",
+    "create": "建立新的密碼庫",
+    "createGpg": "建立 GPG 密碼庫"
+  },
+  "auth": {
+    "repoUrlLabel": "Git 版本庫網址",
+    "repoUrlPlaceholder": "https://github.com/user/password-store.git",
+    "repoUrlHint": "HTTPS 或 SSH（例如 git{'@'}github.com:user/repo.git）",
+    "patLabel": "個人存取權杖",
+    "patPlaceholder": "選填，用於私人版本庫",
+    "patHint": "用於 git 驗證的 HTTPS 個人存取權杖。公開版本庫請留空。"
+  },
+  "clone": {
+    "advancedSummary": "進階設定",
+    "advancedHint": "寫入每個 git 提交的名稱與電子郵件。留空則使用預設值{suffix}。",
+    "nameLabel": "名稱",
+    "namePlaceholder": "名稱",
+    "emailLabel": "電子郵件",
+    "emailPlaceholder": "電子郵件",
+    "cancelling": "取消中…",
+    "bytesReceived": "已接收 {bytes}",
+    "cancelled": "已取消 clone。",
+    "cloning": "正在 clone 版本庫…",
+    "buttonClone": "Clone 版本庫",
+    "buttonLoading": "Clone 中…",
+    "cancelFailed": "無法取消 clone",
+    "errCloneFailed": "Clone 失敗",
+    "validation": {
+      "errRepoUrlRequired": "請輸入版本庫網址",
+      "errUrlFormat": "網址必須是 HTTPS 或 SSH 格式（例如 git{'@'}host:user/repo.git）",
+      "errSshKeyRequired": "使用 SSH 網址時必須提供 SSH 私鑰"
+    }
+  },
+  "create": {
+    "heading": "建立新的密碼庫",
+    "intro": "在這部裝置上產生身分，並建立全新、與 gopass 相容的 age 密碼庫。遠端為選填。",
+    "identityTypeLabel": "身分類型",
+    "tabAge": "Age (x25519)",
+    "tabAgePq": "後量子 age",
+    "tabSsh": "SSH (ed25519)",
+    "passphraseLabel": "密語（選填）",
+    "passphrasePlaceholder": "留空則以明文儲存",
+    "passphraseHelpSsh": "用於加密產生的 SSH 金鑰，請在產生前設定。",
+    "passphraseHelpAge": "用於加密私鑰。建議在 Android 上使用。",
+    "generate": "產生身分",
+    "generateSsh": "產生 SSH 金鑰",
+    "generating": "產生中…",
+    "recipientLabel": "收件者（公鑰）",
+    "recipientHint": "這會寫入密碼庫的收件者檔案，作為初始內容。",
+    "remoteLabel": "遠端（選填）",
+    "remoteHint": "新增 git 遠端即可跨裝置同步。若未設定，密碼庫只會存在本機，之後仍可再同步。",
+    "creating": "建立中…",
+    "buttonCreate": "建立密碼庫",
+    "validation": {
+      "errGenerateFirst": "請先產生身分",
+      "errUrlOrClearAuth": "請輸入版本庫網址；若只要在本機使用密碼庫，請清空驗證欄位",
+      "errUrlFormat": "網址必須是 HTTPS 或 SSH 格式（例如 git{'@'}host:user/repo.git）",
+      "errSshKeyRequired": "使用 SSH 遠端網址時必須提供 SSH 私鑰",
+      "errAckRequired": "請確認你了解此密語無法復原。"
+    },
+    "err": {
+      "errGeneration": "無法產生",
+      "errPush": "首次推送失敗",
+      "errPushSuffix": "——你的密碼庫已儲存在本機並可使用，但與遠端的首次同步並未完成。",
+      "errCreate": "建立失敗"
+    }
+  },
+  "createGpg": {
+    "heading": "建立 GPG 密碼庫",
+    "intro": "匯入現有的 GPG/OpenPGP 私鑰，在這部裝置上建立全新、與 gopass 相容的密碼庫。遠端為選填。",
+    "importButton": "📁 匯入 GPG 金鑰…",
+    "importLoading": "讀取中…",
+    "noIdentityStaged": "沒有已匯入的 GPG 金鑰，後端已將其捨棄，請重新匯入。",
+    "validation": {
+      "errImportFirst": "請先匯入 GPG 金鑰",
+      "errVerifyFirst": "請先驗證 GPG 金鑰的密語"
+    },
+    "err": {
+      "errImport": "無法讀取 GPG 金鑰",
+      "errCreate": "建立失敗"
+    }
+  },
+  "identity": {
+    "heading": "此版本庫的收件者",
+    "intro": "此版本庫會將機密資料加密給下列收件者。請貼上與其中一位相符的身分。",
+    "loadingRecipients": "正在載入收件者…",
+    "noRecipientsAlert": "這是全新的版本庫，還沒有任何收件者。貼上你的身分，它將成為第一位收件者。",
+    "noMatchWarning": "此身分與版本庫中的任何收件者都不相符。請使用相符的金鑰，或請版本庫管理員加入你的金鑰。",
+    "reuseSshKey": "使用我的 SSH 金鑰解密",
+    "identityLabel": "Age 身分",
+    "identityPlaceholder": "AGE-SECRET-KEY-...\n或貼上 SSH 私鑰",
+    "identityHint": "貼上你的 age 私鑰（AGE-SECRET-KEY-...）或 SSH 私鑰",
+    "fileTypeFallback": "身分檔案",
+    "fileEncrypted": " · 已加密",
+    "fileRemove": "移除",
+    "filePublicKey": "公鑰",
+    "fileUnlockPlaceholder": "用於解鎖此檔案的密語",
+    "fileUnlockButton": "解鎖並驗證",
+    "fileUnlockLoading": "驗證中…",
+    "fileUnlockHint": "輸入檔案的密語以進行驗證並顯示其公鑰。若密語錯誤，將捨棄該檔案。",
+    "uploadButton": "📁 上傳身分檔案…",
+    "uploadButtonLoading": "讀取中…",
+    "badgePq": "PQ",
+    "badgePlugin": "外掛程式",
+    "badgeSsh": "SSH",
+    "badgeYourKey": "你的金鑰",
+    "badgeGpg": "GPG",
+    "gpgFingerprint": "指紋",
+    "gpgRecipient": "✓ 是此密碼庫的收件者",
+    "gpgNotRecipient": "不是此密碼庫的收件者",
+    "gpgPassphrasePlaceholder": "用於解鎖此 GPG 金鑰的密語",
+    "gpgVerifyButton": "驗證",
+    "gpgVerifyLoading": "驗證中…",
+    "gpgVerified": "✓ 密語已通過驗證。",
+    "unsupportedPlugin": "目前還不支援使用 age 外掛程式身分解密。",
+    "pluginRecipientReadOnlyNotice": "此密碼庫使用了 age 外掛程式收件者（例如 YubiKey）。外掛程式工具無法在 Android 上執行，因此你無法在這部裝置上建立或編輯項目。請從桌面電腦儲存變更。",
+    "malformed": "這看起來不是有效的 age 或 SSH 金鑰。",
+    "sshPassphraseLabel": "SSH 金鑰密語",
+    "sshPassphrasePlaceholder": "用於解密 SSH 金鑰的密語",
+    "sshVerifyButton": "驗證",
+    "sshVerifyButtonLoading": "驗證中…",
+    "sshVerifyHint": "輸入 SSH 金鑰的密語並驗證，以確認它與某位收件者相符。",
+    "sealPassphraseLabel": "密語（選填）",
+    "sealPassphrasePlaceholder": "留空則以明文儲存",
+    "sealPassphraseHelpAge": "用於加密私鑰。建議在 Android 上使用。",
+    "sealPassphraseWarning": "若未設定密語，你的私鑰將以明文儲存。",
+    "verifying": "驗證中…",
+    "buttonComplete": "完成設定",
+    "status": {
+      "match": "✓ 此身分與版本庫中的一位收件者相符。",
+      "deriving": "正在推導公鑰…",
+      "verifySshHint": "驗證你的 SSH 金鑰，以確認它相符。"
+    },
+    "validation": {
+      "errNoFile": "尚未選擇身分檔案",
+      "errUnlockFileFirst": "請先解鎖身分檔案",
+      "errIdentityRequired": "請提供 age 身分",
+      "errIdentityFormat": "身分必須是 age 金鑰（AGE-SECRET-KEY-...）或 SSH 私鑰",
+      "errSshPassRequired": "請輸入 SSH 金鑰密語",
+      "errVerifyFirst": "請先驗證你的 SSH 金鑰",
+      "errGpgVerifyFirst": "請先驗證 GPG 金鑰的密語",
+      "errAckRequired": "請確認你了解此密語無法復原。"
+    },
+    "err": {
+      "errSetup": "設定失敗",
+      "errReadFile": "無法讀取身分檔案",
+      "errWrongPassFile": "密語錯誤，已捨棄該檔案",
+      "errWrongPass": "密語錯誤",
+      "errVerifyFailed": "驗證失敗"
+    }
+  }
+}

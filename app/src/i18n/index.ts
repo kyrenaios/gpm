@@ -22,13 +22,13 @@ import { createI18n } from "vue-i18n";
  *     In the normal case the inject already matched, so this is an idempotent
  *     safety net for the rare case where `pref.json` was unreadable at setup.
  *
- * The injected value is always the literal `"en"` or `"zh-CN"` (the backend
+ * The injected value is always one of {@link SUPPORTED_LOCALES} (the backend
  * normalizes before injecting), so reading it needs no sanitization — only the
  * normalization below to defend against a future/stale injector.
  */
 
 /** Locales the app ships translations for. */
-export const SUPPORTED_LOCALES = ["en", "zh-CN"] as const;
+export const SUPPORTED_LOCALES = ["en", "zh-CN", "zh-TW"] as const;
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 
 /** Locale used when the system locale is neither English nor Chinese. */
@@ -49,15 +49,20 @@ export function isSupportedLocale(code: string): code is SupportedLocale {
 }
 
 /**
- * Map a BCP-47 tag to a supported locale. Chinese variants → `zh-CN`, English
- * variants → `en`, anything else (or missing) → {@link DEFAULT_LOCALE}. Mirrors
- * the Rust `normalize_system_locale` — keep them in sync.
+ * Map a BCP-47 tag to a supported locale. Traditional Chinese (`Hant`, or a
+ * TW/HK/MO region without a script) → `zh-TW`, other Chinese → `zh-CN`, English
+ * → `en`, anything else (or missing) → {@link DEFAULT_LOCALE}. Mirrors the Rust
+ * `normalize_system_locale` — keep them in sync.
  */
 export function normalizeSupported(tag: string | undefined | null): SupportedLocale {
   if (!tag) return DEFAULT_LOCALE;
-  const lower = tag.toLowerCase();
-  if (lower.startsWith("zh")) return "zh-CN";
-  if (lower.startsWith("en")) return "en";
+  const [language, ...subtags] = tag.toLowerCase().split(/[-_]/);
+  if (language === "zh") {
+    // An explicit script outranks the region (`zh-Hans-HK` is Simplified).
+    if (subtags.includes("hans")) return "zh-CN";
+    return subtags.some((s) => ["hant", "tw", "hk", "mo"].includes(s)) ? "zh-TW" : "zh-CN";
+  }
+  if (language === "en") return "en";
   return DEFAULT_LOCALE;
 }
 
@@ -82,7 +87,7 @@ export function resolveBootLocale(): SupportedLocale {
 /** The vue-i18n instance. `legacy: false` ⇒ Composition API (`useI18n()`).
  *  The `false` generic makes `i18n.global` a Composer (so `locale` is a ref);
  *  `string` for the Locales slot lets messages start partial (only `en` is
- *  inlined; `zh-CN` loads lazily) instead of requiring every locale upfront. */
+ *  inlined; the others load lazily) instead of requiring every locale upfront. */
 export const i18n = createI18n<{ message: MessageSchema }, string, false>({
   legacy: false,
   locale: resolveBootLocale(),

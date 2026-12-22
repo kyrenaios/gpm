@@ -1,0 +1,283 @@
+{
+  "title": "設定",
+  "hub": {
+    "general": "一般",
+    "lockAndIdentity": "鎖定與身分",
+    "repository": "版本庫",
+    "security": "安全性",
+    "permissions": "權限與資料",
+    "about": "關於",
+    "acknowledgements": "致謝",
+    "licenses": "開放原始碼授權",
+    "logs": "記錄檔"
+  },
+  "groups": {
+    "configure": "應用程式設定",
+    "information": "資訊與診斷",
+    "about": "關於應用程式"
+  },
+  "language": {
+    "title": "顯示語言",
+    "legend": "語言",
+    "description": "選擇應用程式的顯示語言。「系統預設」會依照你的裝置語言。",
+    "system": "系統預設",
+    "english": "English",
+    "chineseSimplified": "简体中文",
+    "chineseTraditional": "繁體中文（台灣）",
+    "applied": "已更新顯示語言",
+    "failed": "無法儲存顯示語言，請再試一次"
+  },
+  "theme": {
+    "title": "主題",
+    "legend": "主題",
+    "description": "選擇應用程式的配色。「系統預設」會依照你的裝置設定。",
+    "system": "系統預設",
+    "light": "淺色",
+    "dark": "深色",
+    "applied": "已更新主題",
+    "failed": "無法儲存主題，請再試一次"
+  },
+  "repo": {
+    "title": "版本庫",
+    "backend": "後端",
+    "exportLabel": "匯出版本庫",
+    "exportConfirm": "要將此版本庫匯出為可攜式加密封存檔嗎？其中的 bundle 所含的中繼資料（項目名稱、歷史記錄）與你的 git 遠端原本就會公開的相同。不需要解鎖。",
+    "exported": "已匯出版本庫",
+    "exportFailed": "無法匯出版本庫",
+    "exportAria": "將版本庫匯出為可攜式封存檔",
+    "exportReadme": "# gpm 版本庫匯出\n\n此封存檔中的 repo.bundle 是一個 Git bundle，內含你的密碼庫完整的加密歷史記錄。gpm 與 gopass 會將機密資料以加密檔案的形式存放在一般的 git 版本庫中，因此這個 bundle 就是加密後的版本庫。\n\n機密資料會維持加密狀態：開啟此 bundle 不會解密任何內容。你需要持有原始收件者清單中的身分（age 金鑰或相符的 GPG 金鑰），才能讀取機密資料。\n\n若要在電腦上還原：請解壓縮此封存檔並執行 `git clone repo.bundle my-vault`，然後在 gopass 或 gpm 中開啟 my-vault，並提供相符的身分。"
+  },
+  "gitAuth": {
+    "title": "Git 驗證",
+    "ssh": "SSH 金鑰",
+    "sshHint": "使用 SSH 金鑰向遠端驗證身分。",
+    "pat": "個人存取權杖",
+    "patHint": "透過 HTTPS 使用個人存取權杖向遠端驗證身分。",
+    "none": "沒有憑證",
+    "noneHint": "尚未設定 git 憑證。仍可從公開版本庫拉取；推送則需要個人存取權杖或 SSH 金鑰。",
+    "managePat": "管理權杖",
+    "setUpPat": "設定權杖",
+    "alsoPat": "另外也儲存了個人存取權杖。",
+    "setUpSsh": "設定 SSH 金鑰"
+  },
+  "commit": {
+    "title": "提交身分",
+    "unsaved": "有未儲存的變更",
+    "hint": "寫入每個 git 提交的名稱與電子郵件。留空則使用預設值{default}。",
+    "default": "（{name} <{email}>）",
+    "nameLabel": "名稱",
+    "namePlaceholder": "名稱",
+    "emailLabel": "電子郵件",
+    "emailPlaceholder": "電子郵件",
+    "save": "儲存",
+    "saved": "已儲存提交身分",
+    "saveFailed": "無法儲存提交身分",
+    "loadFailed": "無法載入設定"
+  },
+  "ssh": {
+    "title": "SSH 金鑰",
+    "manage": "管理 SSH 金鑰"
+  },
+  "passphrase": {
+    "title": "密語",
+    "titleEncrypted": "密語",
+    "plaintextHint": "你的私鑰目前以明文儲存。請設定密語以加密。",
+    "set": "設定密語",
+    "encryptedHint": "你的私鑰已使用密語加密。",
+    "change": "變更密語",
+    "sshIdentityHint": "SSH 金鑰身分使用其原生的密語保護，gpm 不會重新加密。",
+    "modal": {
+      "set": {
+        "title": "設定密語",
+        "submit": "加密身分"
+      },
+      "change": {
+        "title": "變更密語",
+        "submit": "變更密語"
+      },
+      "enableBiometric": {
+        "title": "啟用生物辨識解鎖",
+        "submit": "啟用生物辨識"
+      },
+      "enableAutoUnlock": {
+        "title": "啟用身分自動解鎖",
+        "submit": "啟用"
+      }
+    },
+    "currentLabel": "目前的密語",
+    "newLabel": "新密語",
+    "newPlaceholder": "新密語",
+    "plainLabel": "密語",
+    "currentRequired": "請輸入目前的密語",
+    "required": "請輸入密語",
+    "ackRequired": "請確認你了解此密語無法復原。",
+    "setToast": "✓ 已設定密語，你的私鑰現已加密",
+    "changedToast": "✓ 已變更密語",
+    "setFailed": "無法設定密語",
+    "changeFailed": "無法變更密語",
+    "wrongPassphrase": "密語錯誤",
+    "biometricFailed": "無法啟用生物辨識",
+    "autoUnlockFailed": "無法啟用身分自動解鎖"
+  },
+  "biometric": {
+    "title": "生物辨識解鎖",
+    "unavailable": "這部裝置無法使用生物辨識解鎖（需要 Android 11 以上版本，並已註冊指紋或臉孔）。",
+    "enableHint": "使用指紋或臉孔解鎖，不必每次啟動都輸入密語。",
+    "enable": "啟用生物辨識",
+    "enabledHint": "✓ 生物辨識解鎖已啟用。",
+    "disable": "停用生物辨識",
+    "enabledToast": "✓ 已啟用生物辨識解鎖",
+    "disabledToast": "已停用生物辨識解鎖",
+    "disableConfirm": "要關閉生物辨識解鎖嗎？若要重新開啟，必須再次輸入密語。"
+  },
+  "appLock": {
+    "title": "應用程式鎖定",
+    "description": "每次開啟或返回 gpm 時都要求生物辨識。開啟後，你的應用程式金鑰會以指紋封存，通過驗證前無法開啟版本庫。",
+    "enable": "啟用應用程式鎖定",
+    "enabledHint": "應用程式鎖定已啟用。",
+    "disable": "停用應用程式鎖定",
+    "enabledToast": "✓ 已啟用應用程式鎖定",
+    "disabledToast": "已停用應用程式鎖定",
+    "disableConfirm": "要關閉應用程式鎖定嗎？之後開啟應用程式將不需要生物辨識，身分自動解鎖也會一併關閉。",
+    "enableFailed": "無法啟用應用程式鎖定",
+    "disableFailed": "無法停用應用程式鎖定",
+    "autoUnlock": {
+      "title": "身分自動解鎖",
+      "description": "解鎖應用程式時一併解鎖你的密碼，只需一次生物辨識。此功能為選用，預設關閉。開啟時會忽略自動鎖定，改由應用程式鎖定控制身分的鎖定時機。",
+      "enable": "啟用自動解鎖",
+      "enabledHint": "✓ 身分會隨應用程式一起解鎖。",
+      "disable": "停用自動解鎖",
+      "disabledToast": "已停用身分自動解鎖",
+      "disableConfirm": "要關閉身分自動解鎖嗎？若要重新開啟，必須再次輸入密語。",
+      "enabledToast": "✓ 已啟用身分自動解鎖"
+    },
+    "gateIdle": {
+      "legend": "閒置時重新鎖定",
+      "afterLegend": "重新鎖定前的時間",
+      "description": "閒置一段時間後重新鎖定，無論 gpm 是開著沒有操作，還是你切換到了其他應用程式。",
+      "off": "關閉",
+      "offHint": "每次離開再返回 gpm 時都會重新鎖定。",
+      "idleHint": "在所選時間內快速切換應用程式時會保持解鎖，超過後便重新鎖定，並清除所有已解鎖的密碼。重新鎖定後畫面會停留在原處，輕觸即可解鎖。",
+      "setFailed": "無法設定閒置重新鎖定"
+    }
+  },
+  "secureScreen": {
+    "title": "螢幕擷取保護",
+    "description": "封鎖螢幕截圖與螢幕錄影。僅適用於 Android。",
+    "legend": "封鎖螢幕擷取",
+    "off": "關閉",
+    "sensitive": "敏感畫面",
+    "always": "一律",
+    "offHint": "所有畫面都不會封鎖擷取。",
+    "sensitiveHint": "設定精靈、新增、產生、項目、編輯與身分畫面會封鎖擷取；項目清單、歷史記錄及其他不含機密資料的畫面仍可擷取。",
+    "alwaysHint": "所有畫面一律封鎖擷取。",
+    "offToast": "已允許螢幕擷取",
+    "sensitiveToast": "已在敏感畫面封鎖螢幕擷取",
+    "alwaysToast": "已在所有畫面封鎖螢幕擷取",
+    "offConfirm": "要關閉螢幕擷取保護嗎？螢幕截圖與螢幕錄影將能擷取顯示中的密碼及其他機密資料。",
+    "saveFailed": "無法儲存螢幕擷取設定，請再試一次"
+  },
+  "autosync": {
+    "title": "自動同步",
+    "legend": "每次儲存時發布",
+    "onHint": "每次儲存都會自動拉取、提交並推送。",
+    "offHint": "儲存的內容會留在本機，直到你同步為止（在清單上向下滑動）。發生直接衝突時會顯示解決提示；在少數情況下，根據過時畫面所做的編輯可能會在沒有提示的情況下覆寫較新的變更，但可從 git 歷史記錄中救回。",
+    "setFailed": "無法設定自動同步"
+  },
+  "backgroundSync": {
+    "title": "背景同步",
+    "legend": "定期同步間隔",
+    "hint": "定期在背景拉取，不必開啟應用程式就能取得其他裝置上的新項目。僅在開啟自動同步時執行；應用程式開啟中或啟用應用程式鎖定時會略過。",
+    "off": "關閉",
+    "1h": "1 小時",
+    "6h": "6 小時",
+    "12h": "12 小時",
+    "1d": "1 天",
+    "3d": "3 天",
+    "setFailed": "無法設定背景同步"
+  },
+  "lock": {
+    "title": "自動鎖定與自動清除",
+    "description": "控制身分的鎖定時機，以及機密資料在剪貼簿 / 畫面上的保留時間。",
+    "autoLockLegend": "自動鎖定",
+    "autoLockAfter": "鎖定前的時間",
+    "afterIdle": "閒置後",
+    "viewClearLegend": "自動清除顯示的密碼",
+    "clipboardClearLegend": "自動清除剪貼簿",
+    "immediate": "立即",
+    "minutes": "{count} 分鐘",
+    "never": "永不",
+    "immediateHint": "依操作鎖定：每次複製 / 顯示 / 建立都要重新驗證。這是最安全的預設值。",
+    "neverHint": "永不自動鎖定；身分會保留在快取中，直到你手動鎖定。",
+    "idleHint": "身分會保持解鎖，並在閒置一段時間後鎖定。",
+    "managedByAppLock": "開啟身分自動解鎖時會忽略此設定，gpm 會改為依照應用程式鎖定的時間。若要另外設定時間，請關閉自動解鎖。",
+    "setModeFailed": "無法設定自動鎖定模式",
+    "neverConfirm": "要將自動鎖定設為「永不」嗎？在你手動鎖定或重新啟動之前，身分會在整個工作階段中保持解鎖，任何拿到你裝置的人都能瀏覽你的機密資料。"
+  },
+  "clear": {
+    "clearAfter": "清除前的時間",
+    "seconds": "{count} 秒",
+    "default": "{count} 秒 · 預設",
+    "setViewFailed": "無法設定顯示密碼的自動清除",
+    "setClipboardFailed": "無法設定剪貼簿的自動清除",
+    "clipboardOffConfirm": "要關閉剪貼簿自動清除嗎？複製的密碼會一直留在系統剪貼簿中，直到被其他內容覆寫，其他應用程式也能讀取。"
+  },
+  "auth": {
+    "title": "版本庫真實性",
+    "unsaved": "有未儲存的變更",
+    "description": "每次拉取時驗證以 SSH 簽署的提交，以偵測遭入侵的遠端提供加密有效但內容錯誤的項目。",
+    "legend": "驗證",
+    "modes": {
+      "enforce": "強制",
+      "audit": "稽核",
+      "off": "關閉"
+    },
+    "offHint": "不驗證。",
+    "auditHint": "驗證並提出警告，但一律拉取。",
+    "enforceHint": "封鎖含有未驗證提交的拉取。",
+    "enforceNeedsKey": "啟用強制模式前，請先新增信任的簽署金鑰（否則會封鎖所有拉取）。",
+    "setModeFailed": "無法設定模式",
+    "configBusy": "另一個程序正在儲存設定，請稍後再試。",
+    "trustedKeys": "信任的簽署金鑰（{count}）",
+    "noTrustedKeys": "還沒有信任的金鑰。你可以在下方信任此版本庫的簽署者、貼上金鑰，或匯入 GPG .asc 檔案。",
+    "gpgWarning": "有 {count} 個信任的 GPG 金鑰載入失敗，請重新新增或移除，以恢復驗證。",
+    "remove": "移除",
+    "removeConfirm": "要移除此信任的簽署金鑰嗎？",
+    "trustHead": "信任此版本庫的簽署者（HEAD）",
+    "addKey": "新增簽署公鑰",
+    "importGpg": "匯入 GPG 金鑰檔案（.asc）",
+    "viewHistory": "檢視提交歷史記錄與簽章",
+    "removedToast": "已移除信任的金鑰",
+    "removeFailed": "無法移除金鑰",
+    "pasteKeyPrompt": "貼上簽署公鑰（單行 SSH 公鑰或 GPG ASCII 封裝）",
+    "importGpgPrompt": "要為匯入的 GPG 金鑰設定什麼標籤？（留空則使用檔案名稱。）",
+    "trustHeadPrompt": "要信任此版本庫目前的簽署者嗎？\n請輸入標籤：",
+    "importGpgToast": "✓ 已匯入 GPG 金鑰",
+    "importGpgFailed": "無法匯入 GPG 金鑰",
+    "trustHeadToast": "✓ 已信任 HEAD 簽署者",
+    "trustHeadFailed": "HEAD 不是以 SSH 簽署，請改為貼上金鑰",
+    "loadConfigFailed": "無法載入真實性設定"
+  },
+  "reset": {
+    "title": "危險區域",
+    "button": "重設所有資料",
+    "description": "移除所有本機資料與設定。",
+    "ariaLabel": "重設所有資料",
+    "modalTitle": "要重設所有資料嗎？",
+    "modalBody": "這會從此裝置永久移除所有機密資料、簽署身分與全部設定。重設後的密碼庫無法透過密語復原，你必須重新設定 gpm。",
+    "typeReset": "輸入 RESET 以確認",
+    "confirm": "重設所有資料",
+    "failed": "重設失敗"
+  },
+  "unsaved": {
+    "ariaLabel": "有未儲存的變更",
+    "title": "有未儲存的變更",
+    "body": "你有尚未儲存的編輯內容。請在離開前儲存，或捨棄並離開。",
+    "save": "儲存並離開",
+    "keep": "繼續編輯",
+    "discard": "捨棄並離開"
+  },
+  "toast": {
+    "copied": "✓ 已複製到剪貼簿"
+  }
+}

@@ -22,7 +22,8 @@
     "description": "Choose the app's display language. “System default” follows your device language.",
     "system": "System default",
     "english": "English",
-    "chinese": "中文",
+    "chineseSimplified": "简体中文",
+    "chineseTraditional": "繁體中文（台灣）",
     "applied": "Display language updated",
     "failed": "Couldn't save display language — try again"
   },
@@ -226,6 +227,11 @@
     "unsaved": "Unsaved changes",
     "description": "Verify SSH-signed commits on every pull to detect a compromised remote feeding validly encrypted but wrong entries.",
     "legend": "Verification",
+    "modes": {
+      "enforce": "Enforce",
+      "audit": "Audit",
+      "off": "Off"
+    },
     "offHint": "No verification.",
     "auditHint": "Verify and warn, but always pull.",
     "enforceHint": "Block pulls with unverified commits.",

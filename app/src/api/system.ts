@@ -40,7 +40,7 @@ export interface SafeAreaInsets {
  *  from `RepoConfig` in the RFC 0038 scope split.
  *  - `secure_screen_mode`: three-state screen-capture-protection mode.
  *  - `locale`: display-language override. Absent (not `null`) ⇒ track system;
- *    `"en"` / `"zh-CN"` ⇒ pinned.
+ *    `"en"` / `"zh-CN"` / `"zh-TW"` ⇒ pinned.
  *  - `theme_mode`: color-scheme override. Absent (not `null`) ⇒ track system
  *    (the CSS `prefers-color-scheme` media query); `"light"` / `"dark"` ⇒ pinned.
  *  - `lock_mode` / `view_clear_secs` / `clipboard_clear_secs` / `autosync` /
@@ -246,7 +246,7 @@ export async function setSecureScreenMode(mode: SecureScreenMode): Promise<AppCo
 
 /**
  * Persist the display-language preference (`set_locale_pref`). `null` clears
- * the override (track system); `"en"` / `"zh-CN"` pin it. Returns the updated
+ * the override (track system); `"en"` / `"zh-CN"` / `"zh-TW"` pin it. Returns the updated
  * config.
  */
 export async function setLocalePref(locale: string | null): Promise<AppConfig> {

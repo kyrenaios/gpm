@@ -14,7 +14,14 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
-const { t } = useI18n();
+const { t, te } = useI18n();
+
+/** Localized preset name; the backend's English label covers unknown presets. */
+function presetLabel(p: CreatePreset): string {
+  const key = `create.presets.${p.id}.label`;
+  return te(key) ? t(key) : p.label;
+}
+
 const router = useRouter();
 
 const presets = ref<CreatePreset[]>([]);
@@ -66,7 +73,7 @@ onMounted(loadPresets);
             @click="router.push({ name: 'createPreset', params: { presetId: p.id } })"
           >
             <span class="flex flex-col flex-1">
-              <span class="text-base font-medium">{{ p.label }}</span>
+              <span class="text-base font-medium">{{ presetLabel(p) }}</span>
               <span class="text-xs text-muted">{{ t("create.savedUnder") }} {{ p.prefix }}/</span>
             </span>
           </BaseButton>

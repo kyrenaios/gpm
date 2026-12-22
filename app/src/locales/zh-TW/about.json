@@ -1,0 +1,78 @@
+{
+  "title": "關於",
+  "acknowledgementsTitle": "致謝",
+  "licensesTitle": "開放原始碼授權",
+  "overview": {
+    "tagline": "Android 優先、僅使用 age 加密的 gopass 密碼用戶端。",
+    "version": "版本",
+    "repoLink": "原始碼",
+    "updateAvailable": "有可用的更新",
+    "designGoalsTitle": "設計目標",
+    "builtWithTitle": "採用技術",
+    "goals": {
+      "ageOnly": "僅使用 age 加密——不以 GPG 加密機密資料，只用現代化的 age",
+      "androidFirst": "以 Android 體驗為優先，並由同一套程式碼提供對應的桌面應用程式",
+      "gitSync": "透過 git 與你自己的版本庫同步——沒有雲端，也沒有第三方伺服器",
+      "gopassCompatible": "與 gopass 相容的機密資料、範本與預設集格式",
+      "securityFirst": "機密資料絕不進入 WebView；主金鑰在每次操作後立即抹除"
+    }
+  },
+  "updateDialog": {
+    "title": "版本與更新",
+    "updateTitle": "有可用的更新",
+    "updateBody": "有較新的穩定版可供下載。",
+    "latest": "最新版本：",
+    "current": "目前版本：",
+    "upToDateTitle": "已是最新版本",
+    "upToDateBody": "{version} 是最新的穩定版。",
+    "offTitle": "自動檢查已關閉",
+    "offBody": "gpm 不會在啟動時檢查新版本，你隨時可以手動檢查。無論是否開啟，都不會傳送任何帳號或個人資料。",
+    "checkNow": "檢查更新",
+    "checking": "正在檢查更新…",
+    "failedTitle": "無法檢查更新",
+    "failedBody": "請檢查網路連線後再試一次。",
+    "goToDownload": "前往下載頁面",
+    "gotIt": "知道了",
+    "enable": "開啟自動檢查",
+    "disable": "關閉自動檢查",
+    "toggleFailed": "無法儲存更新檢查設定。"
+  },
+  "ack": {
+    "intro": "gpm 站在這些開放原始碼專案的肩膀上。",
+    "gopass": {
+      "desc": "gpm 在設計理念上所依循的密碼管理工具。gpm 沿用 gopass 的機密資料、範本與建立精靈格式，並將範圍聚焦於僅使用 age、行動裝置優先的用戶端。"
+    },
+    "age": {
+      "desc": "驅動 gpm 核心的現代化 age 加密。每一筆機密資料都以 age 加密，主要工作由這個 Rust 函式庫（rage）完成。"
+    },
+    "tauri": {
+      "desc": "讓同一套 Rust + Web 程式碼能同時發布到 Android 與桌面的框架，其安全性模型將機密資料留在 Rust 端，不進入 WebView。"
+    },
+    "vue": {
+      "desc": "漸進式前端框架，打造 gpm 即時回應且無障礙的使用者介面。"
+    },
+    "git2": {
+      "desc": "透過 HTTPS 與 SSH 執行 Git 操作（clone、拉取、推送、提交），是 gpm 版本庫同步的骨幹。"
+    },
+    "rpgp": {
+      "desc": "純 Rust 的 OpenPGP 實作，用於驗證以 GPG 簽署的提交，不依賴 OpenSSL 或 C 函式庫。"
+    },
+    "nucleo": {
+      "desc": "gpm 快速搜尋項目所使用的模糊比對工具。"
+    }
+  },
+  "licenses": {
+    "summary": "{count} 個開放原始碼相依套件",
+    "summaryEco": "{rust} 個 Rust crate · {npm} 個 npm 套件",
+    "searchPlaceholder": "搜尋相依套件…",
+    "searchAria": "搜尋相依套件",
+    "noResults": "沒有符合「{query}」的相依套件",
+    "empty": "沒有可用的授權資料。",
+    "loading": "正在載入授權資訊…",
+    "loadFailed": "無法載入授權清單。",
+    "degradedNotice": "此清單不完整——缺少部分授權條款全文。使用完整的工具鏈重新建置即可重新產生。",
+    "packageCount": "{count} 個套件",
+    "expandAria": "顯示 {name} 的授權條款全文",
+    "noLicenseText": "此套件沒有可用的授權條款全文。"
+  }
+}
