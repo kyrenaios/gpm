@@ -30,6 +30,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- gpm no longer asks for a passphrase after you save an entry in a store that has none.
 - **Background sync actually syncs.** On Android the periodic sync started on schedule but gave up
   before contacting your server.
 - **Turning on App Lock can no longer cost you your key.** If gpm was killed in the moment after App

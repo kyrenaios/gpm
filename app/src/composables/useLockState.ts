@@ -231,8 +231,10 @@ export function createLockState(opts: CreateLockStateOptions = {}): LockState {
     if (soft) {
       // Soft wipe: identity not cached, but the overlay stays down and onLock does
       // NOT fire (a revealed secret / create draft must survive it). This is the
-      // one case where `identityCached` and `locked` diverge.
-      identityCached.value = false;
+      // one case where `identityCached` and `locked` diverge. An identity without
+      // a passphrase has nothing to wipe (`l` is false) and stays usable; asking
+      // to unlock it would demand a passphrase that does not exist.
+      identityCached.value = !l;
       return;
     }
     if (l) {

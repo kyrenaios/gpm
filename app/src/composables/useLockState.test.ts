@@ -228,6 +228,23 @@ describe("useLockState", () => {
     expect(clearer).not.toHaveBeenCalled();
   });
 
+  it("soft wipe leaves an identity without a passphrase usable", async () => {
+    vi.mocked(invoke).mockResolvedValue({
+      configured: true,
+      encrypted: false,
+      unlocked: false,
+      identity_type: "post_quantum",
+    });
+    await s.init();
+    const handler = vi.mocked(listen).mock.calls[0][1] as (e: {
+      payload: { locked: boolean; soft?: boolean };
+    }) => void;
+    handler({ payload: { locked: false, soft: true } });
+    expect(s.identityCached.value).toBe(true);
+    const op = vi.fn().mockResolvedValue("done");
+    await expect(s.runWithAuth(op)).resolves.toBe("done");
+  });
+
   it("runWithAuth runs the op immediately when the identity is cached", async () => {
     s = createLockState({ unlocked: true }); // replaces __unlockForTests
     const op = vi.fn().mockResolvedValue("done");
