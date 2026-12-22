@@ -44,8 +44,10 @@ pub(crate) async fn write_and_schedule_clear<R: Runtime>(
     text: String,
     notify_text: Option<&NotifyText>,
 ) -> Result<u32, Error> {
+    // `write_secret`, not `write_text`: flags the clip as sensitive so Android
+    // masks it in the clipboard preview and clipboard managers skip it.
     app.clipboard()
-        .write_text(text)
+        .write_secret(text)
         .map_err(|e| Error::new(ErrorCode::StoreError, format!("Clipboard error: {e}")))?;
 
     let clear_secs = state
