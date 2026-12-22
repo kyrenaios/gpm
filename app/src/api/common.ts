@@ -38,6 +38,8 @@ export interface RepoConfig {
   pat: string | null;
   ssh_key: string | null;
   ssh_passphrase: string | null;
+  /** The confirmed SSH server host key; absent until the user confirms one. */
+  ssh_host_key?: string | null;
   local_path: string;
   /** The crypto backend kind: `"age"` (default) or `"gpg"`. Always present after
    *  the on-disk migration; drives the Settings "backend" line. */

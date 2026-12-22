@@ -43,6 +43,9 @@ pub enum ErrorCode {
     StoreError,
     /// SSH key was invalid or could not be parsed.
     SshKeyInvalid,
+    /// The SSH server's host key is unknown, changed, or malformed, so gpm
+    /// refused to log in. The user has to confirm the server first.
+    SshHostKey,
     /// Identity file is passphrase-encrypted and requires unlock.
     IdentityEncrypted,
     /// Provided passphrase does not match the encrypted identity.
@@ -51,8 +54,6 @@ pub enum ErrorCode {
     IdentityNotEncrypted,
     /// Operation was cancelled (e.g. Android lifecycle event).
     Cancelled,
-    /// Post-quantum (X-Wing) age key recognized but decryption not yet supported.
-    PostQuantumNotSupported,
     /// An age plugin binary (`age-plugin-<name>`, e.g. `age-plugin-yubikey`) was
     /// required but not found in `PATH`. Plugin encrypt/decrypt only works where
     /// the binary is installed (desktop); Android cannot run it.
@@ -131,11 +132,11 @@ impl Error {
                 ErrorCode::ConfigError => "CONFIG_ERROR",
                 ErrorCode::StoreError => "STORE_ERROR",
                 ErrorCode::SshKeyInvalid => "SSH_KEY_INVALID",
+                ErrorCode::SshHostKey => "SSH_HOST_KEY",
                 ErrorCode::IdentityEncrypted => "IDENTITY_ENCRYPTED",
                 ErrorCode::WrongPassphrase => "WRONG_PASSPHRASE",
                 ErrorCode::IdentityNotEncrypted => "IDENTITY_NOT_ENCRYPTED",
                 ErrorCode::Cancelled => "CANCELLED",
-                ErrorCode::PostQuantumNotSupported => "POST_QUANTUM_NOT_SUPPORTED",
                 ErrorCode::SealTampered => "SEAL_TAMPERED",
                 ErrorCode::SealKeyUnavailable => "SEAL_KEY_UNAVAILABLE",
                 ErrorCode::PluginUnavailable => "PLUGIN_UNAVAILABLE",
@@ -171,7 +172,9 @@ impl From<io::Error> for Error {
 impl From<git2::Error> for Error {
     fn from(e: git2::Error) -> Self {
         let msg = e.message().to_string();
-        let code = if msg.contains("authentication")
+        let code = if msg.contains(crate::storage::git::ssh::HOST_KEY_ERROR) {
+            ErrorCode::SshHostKey
+        } else if msg.contains("authentication")
             || msg.contains("credential")
             || msg.contains("401")
             || msg.contains("403")
@@ -234,11 +237,11 @@ mod tests {
             ErrorCode::ConfigError => "CONFIG_ERROR",
             ErrorCode::StoreError => "STORE_ERROR",
             ErrorCode::SshKeyInvalid => "SSH_KEY_INVALID",
+            ErrorCode::SshHostKey => "SSH_HOST_KEY",
             ErrorCode::IdentityEncrypted => "IDENTITY_ENCRYPTED",
             ErrorCode::WrongPassphrase => "WRONG_PASSPHRASE",
             ErrorCode::IdentityNotEncrypted => "IDENTITY_NOT_ENCRYPTED",
             ErrorCode::Cancelled => "CANCELLED",
-            ErrorCode::PostQuantumNotSupported => "POST_QUANTUM_NOT_SUPPORTED",
             ErrorCode::SealTampered => "SEAL_TAMPERED",
             ErrorCode::SealKeyUnavailable => "SEAL_KEY_UNAVAILABLE",
             ErrorCode::PluginUnavailable => "PLUGIN_UNAVAILABLE",
@@ -272,11 +275,11 @@ mod tests {
             ErrorCode::ConfigError,
             ErrorCode::StoreError,
             ErrorCode::SshKeyInvalid,
+            ErrorCode::SshHostKey,
             ErrorCode::IdentityEncrypted,
             ErrorCode::WrongPassphrase,
             ErrorCode::IdentityNotEncrypted,
             ErrorCode::Cancelled,
-            ErrorCode::PostQuantumNotSupported,
             ErrorCode::SealTampered,
             ErrorCode::SealKeyUnavailable,
             ErrorCode::PluginUnavailable,
@@ -318,11 +321,11 @@ mod tests {
             ErrorCode::ConfigError,
             ErrorCode::StoreError,
             ErrorCode::SshKeyInvalid,
+            ErrorCode::SshHostKey,
             ErrorCode::IdentityEncrypted,
             ErrorCode::WrongPassphrase,
             ErrorCode::IdentityNotEncrypted,
             ErrorCode::Cancelled,
-            ErrorCode::PostQuantumNotSupported,
             ErrorCode::SealTampered,
             ErrorCode::SealKeyUnavailable,
             ErrorCode::PluginUnavailable,

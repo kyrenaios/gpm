@@ -15,10 +15,14 @@
 //! and SSH keys (`ssh-ed25519` / `ssh-rsa` as recipients, OpenSSH private
 //! keys as identities).
 
+// age 0.13 deprecates every classic (X25519 / SSH) recipient in favour of
+// post-quantum ones. gpm must keep reading and writing the stores that use them.
+#![allow(deprecated)]
+
 use std::io::BufReader;
 use std::str::FromStr;
 
-use age::{ssh, x25519};
+use age::{pq, ssh, x25519};
 use serde::Serialize;
 
 use crate::error::{Error, ErrorCode};
@@ -36,7 +40,7 @@ pub enum KeyType {
     /// Age plugin recipient (`age1<plugin>1...`, e.g. `age1yubikey1...` from
     /// age-plugin-yubikey). Encrypting to it spawns `age-plugin-<name>`.
     Plugin,
-    /// Post-quantum MLKEM768-X25519 key (age1pq1...), recognized but unsupported.
+    /// Post-quantum MLKEM768-X25519 hybrid key (`age1pq1...` / `AGE-SECRET-KEY-PQ-1...`).
     PostQuantum,
     /// GPG/OpenPGP key — `public_key` holds the gopass recipient id (`0x` + long
     /// key id, or a full fingerprint), resolved against `.public-keys/<id>`.
@@ -192,7 +196,7 @@ fn parse_ssh_recipient_line(key_part: &str, hash_comment: Option<String>) -> Opt
 
 /// Derive the recipient (public key) from an age identity (private key).
 ///
-/// Supports both native x25519 identities (`AGE-SECRET-KEY-...`) and SSH
+/// Supports native age identities (x25519 and post-quantum) and SSH
 /// private keys (OpenSSH or PEM format). For encrypted SSH keys, provide
 /// the passphrase via the `passphrase` parameter.
 ///
@@ -206,10 +210,9 @@ pub fn identity_to_recipient(identity: &str, passphrase: Option<&str>) -> Result
     let trimmed = crate::identity::normalize_identity_text(identity);
 
     if trimmed.starts_with("AGE-SECRET-KEY-PQ-1") {
-        Err(Error::new(
-            ErrorCode::PostQuantumNotSupported,
-            "Post-quantum (ML-KEM-768 / X-Wing) age keys aren't supported yet",
-        ))
+        let sk = pq::Identity::from_str(trimmed)
+            .map_err(|_| Error::new(ErrorCode::InvalidIdentity, "Cannot parse age identity key"))?;
+        Ok(sk.to_public().to_string())
     } else if trimmed.starts_with("AGE-PLUGIN-") {
         // Plugin identities are recognized but not yet supported as a decrypt
         // identity — a plugin recipient can't be derived from the identity
@@ -317,7 +320,7 @@ pub struct IdentityInfo {
     /// True if the identity requires a passphrase (encrypted SSH key).
     pub encrypted: bool,
     /// The derived public recipient when derivation needs no passphrase:
-    /// `Some` for x25519 and unencrypted SSH keys, `None` for encrypted SSH
+    /// `Some` for native age keys and unencrypted SSH keys, `None` for encrypted SSH
     /// (awaiting passphrase unlock). Lets setup live-match against
     /// `.age-recipients` before "Complete Setup".
     pub recipient: Option<String>,
@@ -337,10 +340,13 @@ pub fn validate_identity(identity: &str) -> Result<IdentityInfo, Error> {
     let trimmed = crate::identity::normalize_identity_text(identity);
 
     if trimmed.starts_with("AGE-SECRET-KEY-PQ-1") {
-        return Err(Error::new(
-            ErrorCode::PostQuantumNotSupported,
-            "Post-quantum (ML-KEM-768 / X-Wing) age keys aren't supported yet",
-        ));
+        let sk = pq::Identity::from_str(trimmed)
+            .map_err(|_| Error::new(ErrorCode::InvalidIdentity, "Cannot parse age identity key"))?;
+        return Ok(IdentityInfo {
+            key_type: KeyType::PostQuantum,
+            encrypted: false,
+            recipient: Some(sk.to_public().to_string()),
+        });
     }
 
     if trimmed.starts_with("AGE-PLUGIN-") {
@@ -722,15 +728,17 @@ LF7kNlDznn/nyZlg==
     }
 
     #[test]
-    fn identity_to_recipient_rejects_post_quantum() {
-        let identity = "AGE-SECRET-KEY-PQ-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ";
-        let result = identity_to_recipient(identity, None);
-        assert!(result.is_err());
+    fn post_quantum_identity_derives_its_recipient() {
+        let pair = crate::crypto::age::generate_age_pq_identity();
+        assert!(pair.recipient.starts_with("age1pq1"));
         assert_eq!(
-            result.unwrap_err().code,
-            "POST_QUANTUM_NOT_SUPPORTED",
-            "PQ identity must be rejected as unsupported, not routed to the x25519 parser"
+            identity_to_recipient(&pair.identity, None).unwrap(),
+            pair.recipient
         );
+        let info = validate_identity(&pair.identity).unwrap();
+        assert_eq!(info.key_type, KeyType::PostQuantum);
+        assert!(!info.encrypted);
+        assert_eq!(info.recipient, Some(pair.recipient));
     }
 
     #[test]
@@ -795,14 +803,15 @@ LF7kNlDznn/nyZlg==
     }
 
     #[test]
-    fn validate_identity_rejects_post_quantum() {
+    fn malformed_post_quantum_identity_is_invalid() {
         let identity = "AGE-SECRET-KEY-PQ-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ";
-        let result = validate_identity(identity);
-        assert!(result.is_err());
         assert_eq!(
-            result.unwrap_err().code,
-            "POST_QUANTUM_NOT_SUPPORTED",
-            "PQ identity must be rejected as unsupported, not routed to the x25519 parser"
+            validate_identity(identity).unwrap_err().code,
+            "INVALID_IDENTITY"
+        );
+        assert_eq!(
+            identity_to_recipient(identity, None).unwrap_err().code,
+            "INVALID_IDENTITY"
         );
     }
 

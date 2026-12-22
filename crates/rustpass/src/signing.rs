@@ -1116,7 +1116,9 @@ mod tests {
     use pgp::composed::{ArmorOptions, DetachedSignature, KeyType, SecretKeyParamsBuilder};
     use pgp::crypto::hash::HashAlgorithm;
     use pgp::types::Password;
-    use ssh_key::{Algorithm, LineEnding, PrivateKey, rand_core::OsRng};
+    use ssh_key::{Algorithm, LineEnding, PrivateKey};
+
+    use crate::rng::os_rng;
 
     use super::*;
 
@@ -1277,7 +1279,7 @@ mod tests {
 
     /// Generate an ed25519 keypair for signing in tests.
     fn test_signing_keypair() -> PrivateKey {
-        PrivateKey::random(&mut OsRng, Algorithm::Ed25519).expect("keygen")
+        PrivateKey::random(&mut os_rng(), Algorithm::Ed25519).expect("keygen")
     }
 
     /// Map trusted SSH keys to a `TrustSet` (SSH-only) — the form the verifier

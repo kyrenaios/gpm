@@ -41,6 +41,7 @@ describe("SshKeyPage", () => {
       if (cmd === "get_config")
         return Promise.resolve({
           url: "git@example.com:owner/repo.git",
+          ssh_host_key: "ssh-mldsa44-ed25519 SHA256:abc",
           ssh_key: "••••",
           ssh_passphrase: null,
           pat: null,
@@ -167,6 +168,64 @@ describe("SshKeyPage", () => {
     });
   });
 
+  describe("server identity", () => {
+    function mockHost(stored: string | null, presented: string) {
+      vi.mocked(invoke).mockImplementation((cmd: string) => {
+        if (cmd === "get_ssh_public_key") return Promise.resolve({ public_key: "ssh-ed25519 A" });
+        if (cmd === "get_config")
+          return Promise.resolve({ url: "git@example.com:o/r.git", ssh_host_key: stored });
+        if (cmd === "probe_ssh_host") return Promise.resolve(presented);
+        return Promise.resolve(undefined);
+      });
+    }
+    const click = (w: ReturnType<typeof mountWithApp>["wrapper"], text: string) =>
+      w
+        .findAll("button")
+        .find((b) => b.text().includes(text))!
+        .trigger("click");
+
+    it("warns about a changed server and saves the new identity once confirmed", async () => {
+      mockHost("ssh-ed25519 SHA256:old", "ssh-ed25519 SHA256:new");
+      const { wrapper, dialog } = mountWithApp(SshKeyPage);
+      await flushPromises();
+      expect(wrapper.text()).toContain("SHA256:old");
+      await click(wrapper, "Check server");
+      await flushPromises();
+      const opts = vi.mocked(dialog.dialog.confirm).mock.calls[0]![0];
+      expect(opts.danger).toBe(true);
+      expect(opts.message).toContain("SHA256:old");
+      expect(opts.message).toContain("SHA256:new");
+      expect(invoke).toHaveBeenCalledWith("trust_ssh_host", {
+        repoId: "test-repo",
+        hostKey: "ssh-ed25519 SHA256:new",
+      });
+      expect(wrapper.text()).toContain("SHA256:new");
+    });
+
+    it("asks nothing when the server is unchanged", async () => {
+      mockHost("ssh-ed25519 SHA256:same", "ssh-ed25519 SHA256:same");
+      const { wrapper, dialog } = mountWithApp(SshKeyPage);
+      await flushPromises();
+      await click(wrapper, "Check server");
+      await flushPromises();
+      expect(dialog.dialog.confirm).not.toHaveBeenCalled();
+      expect(invoke).not.toHaveBeenCalledWith("trust_ssh_host", expect.anything());
+    });
+
+    it("does not try a new key on a server the user declines", async () => {
+      mockHost(null, "ssh-ed25519 SHA256:new");
+      const { wrapper, dialog } = mountWithApp(SshKeyPage);
+      vi.mocked(dialog.dialog.confirm).mockResolvedValue(false);
+      await flushPromises();
+      expect(wrapper.text()).toContain("hasn't been confirmed");
+      await wrapper.get("#ssh-key").setValue("pasted-key");
+      await click(wrapper, "Replace key");
+      await flushPromises();
+      expect(invoke).not.toHaveBeenCalledWith("verify_ssh_auth", expect.anything());
+      expect(invoke).not.toHaveBeenCalledWith("trust_ssh_host", expect.anything());
+    });
+  });
+
   it("a key that fails verify is NOT saved", async () => {
     vi.mocked(invoke).mockImplementation((cmd: string) => {
       if (cmd === "get_ssh_public_key")
@@ -174,6 +233,7 @@ describe("SshKeyPage", () => {
       if (cmd === "get_config")
         return Promise.resolve({
           url: "git@example.com:owner/repo.git",
+          ssh_host_key: "ssh-mldsa44-ed25519 SHA256:abc",
           ssh_key: "••••",
           ssh_passphrase: null,
           pat: null,
@@ -224,6 +284,7 @@ describe("SshKeyPage", () => {
 
     expect(invoke).toHaveBeenCalledWith("generate_ssh_key", {
       passphrase: null,
+      postQuantum: false,
     });
     expect(invoke).toHaveBeenCalledWith("set_ssh_key", {
       repoId: "test-repo",
@@ -239,6 +300,7 @@ describe("SshKeyPage", () => {
       if (cmd === "get_config")
         return Promise.resolve({
           url: "git@example.com:owner/repo.git",
+          ssh_host_key: "ssh-mldsa44-ed25519 SHA256:abc",
           ssh_key: "••••",
           ssh_passphrase: null,
           pat: null,
@@ -290,6 +352,7 @@ describe("SshKeyPage", () => {
       if (cmd === "get_config")
         return Promise.resolve({
           url: "git@example.com:owner/repo.git",
+          ssh_host_key: "ssh-mldsa44-ed25519 SHA256:abc",
           ssh_key: null,
           ssh_passphrase: null,
           pat: null,
@@ -340,6 +403,7 @@ describe("SshKeyPage", () => {
       if (cmd === "get_config")
         return Promise.resolve({
           url: "git@example.com:owner/repo.git",
+          ssh_host_key: "ssh-mldsa44-ed25519 SHA256:abc",
           ssh_key: "••••",
           ssh_passphrase: null,
           pat: null,

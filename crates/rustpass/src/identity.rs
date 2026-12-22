@@ -27,8 +27,7 @@ pub enum IdentityType {
     /// Age plugin identity (`AGE-PLUGIN-<NAME>-1...`, e.g. age-plugin-yubikey),
     /// recognized but not yet supported as a decrypt identity (recipients are).
     Plugin,
-    /// Post-quantum MLKEM768-X25519 key (`AGE-SECRET-KEY-PQ-1...`), recognized
-    /// but unsupported.
+    /// Post-quantum hybrid MLKEM768-X25519 age key (`AGE-SECRET-KEY-PQ-1...`).
     PostQuantum,
     /// Armored OpenPGP/GPG secret key (`-----BEGIN PGP PRIVATE KEY BLOCK-----`),
     /// S2K-passphrase-protected. The GPG crypto backend identity (RFC 0036).
@@ -99,17 +98,15 @@ pub fn normalize_identity_text(text: &str) -> &str {
 /// Validate that `identity_bytes` contains a recognized private key format.
 ///
 /// Delegates to [`classify_identity`] for the actual prefix detection, keeping
-/// it as the single source of truth. Accepts native x25519, OpenSSH, RSA, PKCS#8
+/// it as the single source of truth. Accepts native age (x25519 and
+/// post-quantum), OpenSSH, RSA, PKCS#8
 /// private keys, and armored OpenPGP/GPG secret keys. Rejects age-encrypted blobs
-/// (not a private key), unrecognized formats, post-quantum keys (recognized but
-/// unsupported), and age plugin identities (recognized — recipients are supported
+/// (not a private key), unrecognized formats, and age plugin identities (recognized — recipients are supported
 /// — but decrypting with one is not yet implemented).
 ///
 /// # Errors
 ///
 /// Returns `InvalidIdentity` if the format is not recognized.
-/// Returns `PostQuantumNotSupported` for post-quantum (`AGE-SECRET-KEY-PQ-1`)
-/// keys.
 /// Returns `PluginIdentityNotSupported` for age plugin (`AGE-PLUGIN-<NAME>-1`)
 /// identities.
 pub fn validate_identity_format(identity_bytes: &[u8]) -> Result<(), Error> {
@@ -117,10 +114,6 @@ pub fn validate_identity_format(identity_bytes: &[u8]) -> Result<(), Error> {
         IdentityType::Unknown | IdentityType::AgeEncrypted => Err(Error::new(
             ErrorCode::InvalidIdentity,
             "Identity must be an age secret key (AGE-SECRET-KEY-...) or SSH private key",
-        )),
-        IdentityType::PostQuantum => Err(Error::new(
-            ErrorCode::PostQuantumNotSupported,
-            "Post-quantum (ML-KEM-768 / X-Wing) age keys aren't supported yet",
         )),
         IdentityType::Plugin => Err(Error::new(
             ErrorCode::PluginIdentityNotSupported,
@@ -287,15 +280,9 @@ mod tests {
     }
 
     #[test]
-    fn validate_rejects_post_quantum() {
+    fn validate_accepts_post_quantum() {
         let identity = b"AGE-SECRET-KEY-PQ-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ";
-        let result = validate_identity_format(identity);
-        assert!(result.is_err());
-        assert_eq!(
-            result.unwrap_err().code,
-            "POST_QUANTUM_NOT_SUPPORTED",
-            "PQ identity must be rejected as unsupported, not as invalid format"
-        );
+        assert!(validate_identity_format(identity).is_ok());
     }
 
     #[test]

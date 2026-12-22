@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 import { invoke } from "@tauri-apps/api/core";
-import { flushPromises, mount } from "@vue/test-utils";
+import { mountWithApp } from "@/test/appTestUtils";
+import { flushPromises, type mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import CreateFlow from "./CreateFlow.vue";
 
@@ -58,10 +59,10 @@ describe("CreateFlow", () => {
   }
 
   /// BaseSegmentedControl renders sr-only radios (not buttons), keyed by the
-  /// `name` prop; option order is [age, ssh]. Trigger `change` to select.
-  async function selectKind(wrapper: ReturnType<typeof mount>, kind: "age" | "ssh") {
+  /// `name` prop; option order is [age, age_pq, ssh]. Trigger `change` to select.
+  async function selectKind(wrapper: ReturnType<typeof mount>, kind: "age" | "age_pq" | "ssh") {
     const radios = wrapper.findAll('input[name="create-identity-kind"]');
-    await radios[kind === "age" ? 0 : 1]!.trigger("change");
+    await radios[["age", "age_pq", "ssh"].indexOf(kind)]!.trigger("change");
     await flushPromises();
   }
 
@@ -80,6 +81,7 @@ describe("CreateFlow", () => {
           pat: null,
           sshKey: null,
           sshPassphrase: null,
+          sshHostKey: null,
         });
         return undefined;
       },
@@ -90,7 +92,7 @@ describe("CreateFlow", () => {
       },
     });
 
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
 
     // No recipient yet — the panel is absent.
@@ -131,7 +133,7 @@ describe("CreateFlow", () => {
       complete_setup_from_file: () => undefined,
     });
 
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
 
@@ -161,7 +163,7 @@ describe("CreateFlow", () => {
     mockInvoke({
       generate_identity: () => "age1pub",
     });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
 
@@ -192,7 +194,7 @@ describe("CreateFlow", () => {
       },
     });
 
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
 
     await selectKind(wrapper, "ssh");
@@ -228,7 +230,7 @@ describe("CreateFlow", () => {
       },
     });
 
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     await wrapper.find('input[id="repo-url"]').setValue("https://example.com/r.git");
@@ -243,13 +245,44 @@ describe("CreateFlow", () => {
       pat: "my-pat",
       sshKey: null,
       sshPassphrase: null,
+      sshHostKey: null,
     });
     expect(wrapper.emitted("done")).toHaveLength(1);
     expectNoSecretCrossedIPC();
   });
 
+  it("mints a post-quantum age identity when that kind is chosen", async () => {
+    mockInvoke({ generate_identity: () => "age1pq1r" });
+    const { wrapper } = mountWithApp(CreateFlow);
+    await flushPromises();
+    await selectKind(wrapper, "age_pq");
+    await clickButton(wrapper, "Generate identity");
+    expect(invoke).toHaveBeenCalledWith("generate_identity", {
+      kind: "age_pq",
+      passphrase: null,
+    });
+  });
+
+  it("creates nothing when the SSH server is not confirmed", async () => {
+    mockInvoke({
+      probe_ssh_host: () => "ssh-mldsa44-ed25519 SHA256:abc",
+      generate_identity: () => "age1r",
+    });
+    const { wrapper, dialog } = mountWithApp(CreateFlow);
+    vi.mocked(dialog.dialog.confirm).mockResolvedValue(false);
+    await flushPromises();
+    await clickButton(wrapper, "Generate identity");
+    await wrapper.find('input[id="repo-url"]').setValue("git@github.com:user/repo.git");
+    await wrapper.find('textarea[id="ssh-key"]').setValue("push-auth-key");
+    await submit(wrapper);
+
+    expect(invoke).not.toHaveBeenCalledWith("create_store", expect.anything());
+    expect(wrapper.text()).toContain("identity was not confirmed");
+  });
+
   it("sends SSH auth for an SSH remote URL (passphrase verbatim)", async () => {
     mockInvoke({
+      probe_ssh_host: () => "ssh-mldsa44-ed25519 SHA256:abc",
       generate_identity: () => "age1r",
       create_store: (args) => {
         expect(args).toEqual({
@@ -260,6 +293,8 @@ describe("CreateFlow", () => {
           // An opaque secret crosses byte-verbatim — a trim would re-key a
           // credential whose real passphrase carries whitespace.
           sshPassphrase: " pw ",
+          // Confirmed by the user before any credential is used.
+          sshHostKey: "ssh-mldsa44-ed25519 SHA256:abc",
         });
         return undefined;
       },
@@ -267,7 +302,7 @@ describe("CreateFlow", () => {
       push_repo: () => undefined,
     });
 
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     await wrapper.find('input[id="repo-url"]').setValue("git@github.com:user/repo.git");
@@ -289,13 +324,13 @@ describe("CreateFlow", () => {
     // submit in a real WebView. The create flow must opt out of it so a store
     // with no remote is creatable. Assert the rendered attribute directly.
     mockInvoke({ generate_identity: () => "age1r" });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     expect(wrapper.find('input[id="repo-url"]').attributes("required")).toBeUndefined();
   });
 
   it("requires an identity before creating", async () => {
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await submit(wrapper);
 
@@ -307,7 +342,7 @@ describe("CreateFlow", () => {
     mockInvoke({
       generate_identity: () => "age1r",
     });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     // PAT entered but no URL.
@@ -323,7 +358,7 @@ describe("CreateFlow", () => {
     mockInvoke({
       generate_identity: () => "age1r",
     });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     await wrapper.find('input[id="repo-url"]').setValue("git@github.com:user/repo.git");
@@ -341,7 +376,7 @@ describe("CreateFlow", () => {
         throw { code: "STORE_ERROR", message: "disk full" };
       },
     });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     await submit(wrapper);
@@ -362,7 +397,7 @@ describe("CreateFlow", () => {
         throw { code: "STORE_ERROR", message: "identity save failed" };
       },
     });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     await wrapper.find('input[id="repo-url"]').setValue("https://example.com/r.git");
@@ -386,7 +421,7 @@ describe("CreateFlow", () => {
       },
     });
 
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     await wrapper.find('input[id="repo-url"]').setValue("https://example.com/r.git");
@@ -406,7 +441,7 @@ describe("CreateFlow", () => {
 
   it("drops the staged identity when switching kind", async () => {
     mockInvoke({ generate_identity: () => "age1r" });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     expect(wrapper.text()).toContain("age1r");
@@ -435,7 +470,7 @@ describe("CreateFlow", () => {
       },
     });
 
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await selectKind(wrapper, "ssh");
     const passInput = wrapper.find('input[id="create-passphrase"]');
@@ -460,7 +495,7 @@ describe("CreateFlow", () => {
   it("rejects an SSH generate when the passphrase and confirm do not match", async () => {
     mockInvoke({ generate_identity: () => "ssh-ed25519 AAAApub" });
 
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await selectKind(wrapper, "ssh");
     await wrapper.find('input[id="create-passphrase"]').setValue("secret");
@@ -506,7 +541,7 @@ describe("CreateFlow", () => {
       },
     });
 
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     await wrapper.find('input[id="repo-url"]').setValue("https://example.com/r.git");
@@ -535,7 +570,7 @@ describe("CreateFlow", () => {
       create_store: () => undefined,
       complete_setup_from_file: () => undefined,
     });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
 
@@ -572,7 +607,7 @@ describe("CreateFlow", () => {
       generate_identity: () => "age1r",
       is_configured: () => false,
     });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     await wrapper.find('input[id="create-passphrase"]').setValue("secret");
@@ -593,7 +628,7 @@ describe("CreateFlow", () => {
 
   it("ssh: shows no unrecoverable ack and Generate SSH key is not gated", async () => {
     mockInvoke({ generate_identity: () => "ssh-ed25519 AAAApub" });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await selectKind(wrapper, "ssh");
     // SSH key-gen uses SSH's own native passphrase protection → no ack.
@@ -615,7 +650,7 @@ describe("CreateFlow", () => {
       generate_identity: () => "age1r",
       clear_pending_identity: () => undefined,
     });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await wrapper.find('input[id="create-passphrase"]').setValue("secret");
     await wrapper.find('input[id="create-passphrase-confirm"]').setValue("secret");
@@ -635,7 +670,7 @@ describe("CreateFlow", () => {
 
   it("age: empty (plaintext) passphrase shows no ack and Create Store is enabled", async () => {
     mockInvoke({ generate_identity: () => "age1r" });
-    const wrapper = mount(CreateFlow);
+    const wrapper = mountWithApp(CreateFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Generate identity");
     // No passphrase typed → plaintext → no lockout risk → no ack.

@@ -66,6 +66,9 @@ const { t } = useI18n();
   margin-bottom: 0.5rem;
 }
 .dialog-message {
+  /* Multi-paragraph messages; fingerprints must wrap, not overflow. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   margin-bottom: 0.75rem;
 }

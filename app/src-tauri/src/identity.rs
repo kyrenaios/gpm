@@ -364,12 +364,21 @@ pub(crate) async fn change_passphrase(
     Ok(())
 }
 
-/// Generate a new ed25519 SSH keypair for setup.
+/// Generate a new SSH keypair for git: ed25519, or the post-quantum hybrid
+/// `ssh-mldsa44-ed25519` for servers that support it.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-pub(crate) fn generate_ssh_key(passphrase: Option<String>) -> Result<SshKeyPairResult, Error> {
-    log::info!("identity: generate-ssh-key");
-    let pair = ssh::generate_keypair(passphrase.as_deref())
+pub(crate) fn generate_ssh_key(
+    passphrase: Option<String>,
+    post_quantum: bool,
+) -> Result<SshKeyPairResult, Error> {
+    log::info!("identity: generate-ssh-key (post_quantum: {post_quantum})");
+    let generate = if post_quantum {
+        ssh::generate_post_quantum_keypair
+    } else {
+        ssh::generate_keypair
+    };
+    let pair = generate(passphrase.as_deref())
         .inspect_err(|e| log::warn!("identity: generate-ssh-key failed: {e}"))?;
     Ok(SshKeyPairResult {
         public_key: pair.public_key,

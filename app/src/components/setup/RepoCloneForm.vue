@@ -17,7 +17,7 @@ import {
 import BaseAlert from "@/components/base/BaseAlert.vue";
 import BaseButton from "@/components/base/BaseButton.vue";
 import BaseInput from "@/components/base/BaseInput.vue";
-import { useToast } from "@/composables";
+import { useSshHostTrust, useToast } from "@/composables";
 import { optionalPassphrase } from "@/utils/passphrase";
 import { computed, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -25,6 +25,7 @@ import RepoAuthFields from "./RepoAuthFields.vue";
 import { isSshUrl as isSshRepoUrl } from "./url";
 
 const { t } = useI18n();
+const { confirmSshHost } = useSshHostTrust();
 
 // Auth fields are owned by CloneFlow (hoisted) so they survive the 1↔2 step
 // transition — needed for IdentitySetupForm's "Use my SSH key for decryption".
@@ -148,11 +149,20 @@ async function onClone() {
   progressUnlisten ??= await subscribeGitProgress(onProgress);
 
   try {
+    let hostKey: string | null = null;
+    if (isSshUrl.value) {
+      hostKey = await confirmSshHost(repoUrl.value);
+      if (!hostKey) {
+        error.value = t("common.sshHost.declined");
+        return;
+      }
+    }
     await cloneRepo(
       repoUrl.value,
       isSshUrl.value ? null : pat.value || null,
       isSshUrl.value ? sshKey.value : null,
       isSshUrl.value ? optionalPassphrase(sshPassphrase.value) : null,
+      hostKey,
     );
     // Persist a custom commit identity if the user set one under Advanced.
     // Best-effort: a failure must not block the (already-cloned) setup.

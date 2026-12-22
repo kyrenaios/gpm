@@ -43,6 +43,12 @@ const sshKeySource = ref<"paste" | "generate">("paste");
 function onSshKeySourceChange(selection: string): void {
   sshKeySource.value = selection as "paste" | "generate";
 }
+// Kind of key to generate. Post-quantum is opt-in: it needs a recent server.
+type SshKeyKind = "ed25519" | "mldsa44";
+const sshKeyKind = ref<SshKeyKind>("ed25519");
+function onSshKeyKindChange(selection: string): void {
+  sshKeyKind.value = selection as SshKeyKind;
+}
 const generatedPublicKey = ref("");
 const generating = ref(false);
 // Confirm-field controller for the generated-key passphrase (validate/reset).
@@ -62,7 +68,10 @@ async function generateKey() {
     // Verbatim to match every other write path (setup persist, rotation
     // save) — the passphrase that encrypts the key must be byte-identical to
     // the one later validated/persisted.
-    const result = await generateSshKey(optionalPassphrase(sshPassphrase.value));
+    const result = await generateSshKey(
+      optionalPassphrase(sshPassphrase.value),
+      sshKeyKind.value === "mldsa44",
+    );
     sshKey.value = result.private_key;
     generatedPublicKey.value = result.public_key;
   } catch (e) {
@@ -86,6 +95,7 @@ async function copyPublicKey() {
 function reset() {
   generatedPublicKey.value = "";
   sshKeySource.value = "paste";
+  sshKeyKind.value = "ed25519";
   pf.value?.reset();
 }
 
@@ -140,6 +150,21 @@ defineExpose({ reset });
 
   <!-- Generate key -->
   <template v-if="showKeygen && sshKeySource === 'generate'">
+    <div class="flex flex-col gap-1">
+      <BaseSegmentedControl
+        name="ssh-key-kind"
+        :model-value="sshKeyKind"
+        :disabled="disabled || generating"
+        :options="[
+          { label: t('common.sshKeyFields.kindClassic'), value: 'ed25519' },
+          { label: t('common.sshKeyFields.kindPostQuantum'), value: 'mldsa44' },
+        ]"
+        @change="onSshKeyKindChange"
+      />
+      <small v-if="sshKeyKind === 'mldsa44'" class="text-xs text-muted">{{
+        t("common.sshKeyFields.kindPostQuantumHint")
+      }}</small>
+    </div>
     <PassphraseField
       ref="pf"
       id="ssh-gen-passphrase"

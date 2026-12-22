@@ -110,7 +110,10 @@ describe("RepoCloneForm — argument mapping", () => {
   });
 
   it("clones an SSH remote with the passphrase verbatim (an opaque secret is never rewritten)", async () => {
-    mockInvoke({ clone_repo: () => undefined });
+    mockInvoke({
+      probe_ssh_host: () => "ssh-mldsa44-ed25519 SHA256:abc",
+      clone_repo: () => undefined,
+    });
 
     const { wrapper } = mountWithApp(RepoCloneForm, {
       mountOpts: {
@@ -130,6 +133,29 @@ describe("RepoCloneForm — argument mapping", () => {
       pat: null,
       sshKey: "clone-auth-key",
       sshPassphrase: " pw ",
+      sshHostKey: "ssh-mldsa44-ed25519 SHA256:abc",
     });
+  });
+
+  it("does not send credentials to an SSH server the user did not confirm", async () => {
+    mockInvoke({ probe_ssh_host: () => "ssh-mldsa44-ed25519 SHA256:abc" });
+    const { wrapper, dialog } = mountWithApp(RepoCloneForm, {
+      mountOpts: {
+        props: {
+          repoUrl: "git@github.com:user/repo.git",
+          pat: "",
+          sshKey: "clone-auth-key",
+          sshPassphrase: "",
+        },
+      },
+    });
+    vi.mocked(dialog.dialog.confirm).mockResolvedValue(false);
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    const { message } = vi.mocked(dialog.dialog.confirm).mock.calls[0]![0];
+    expect(message).toContain("SHA256:abc");
+    expect(invoke).not.toHaveBeenCalledWith("clone_repo", expect.anything());
+    expect(wrapper.text()).toContain("identity was not confirmed");
   });
 });

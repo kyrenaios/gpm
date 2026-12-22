@@ -801,6 +801,8 @@ pub fn run() {
                     }),
                 ])
                 .level(log::LevelFilter::Debug)
+                // russh logs every packet and channel event at debug.
+                .level_for("russh", log::LevelFilter::Warn)
                 .max_file_size(1_000_000)
                 .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(3))
                 .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseUtc)
@@ -926,6 +928,7 @@ pub fn run() {
             setup::is_configured,
             setup::is_repo_ready,
             setup::clone_repo,
+            setup::probe_ssh_host,
             setup::generate_identity,
             setup::create_store,
             setup::create_gpg_store,
@@ -991,6 +994,7 @@ pub fn run() {
             config::set_pat,
             config::clear_ssh_key,
             config::set_ssh_key,
+            config::trust_ssh_host,
             config::verify_git_auth,
             config::verify_ssh_auth,
             config::set_lock_mode,

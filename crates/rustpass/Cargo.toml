@@ -16,6 +16,7 @@ smallvec = { workspace = true }
 async-trait = { workspace = true }
 zeroize = { workspace = true }
 git2 = { workspace = true }
+russh = { workspace = true }
 libgit2-sys = { workspace = true }
 openssl = { workspace = true }
 foreign-types = { workspace = true }
@@ -23,7 +24,7 @@ walkdir = { workspace = true }
 nucleo-matcher = { workspace = true }
 ssh-key = { workspace = true }
 pgp = { workspace = true }
-tokio = { workspace = true, features = ["fs", "rt", "sync"] }
+tokio = { workspace = true, features = ["fs", "net", "rt", "rt-multi-thread", "sync"] }
 aes-gcm = { workspace = true, features = ["zeroize"] }
 getrandom = { workspace = true }
 # TOTP (RFC 6238) generation for entries storing a 2FA seed (gopass `pkg/otp`).

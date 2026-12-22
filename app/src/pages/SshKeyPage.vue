@@ -9,6 +9,7 @@ import {
   getConfig,
   getSshPublicKey,
   setSshKey,
+  trustSshHost,
   verifySshAuth,
   type AppError,
 } from "@/api";
@@ -19,7 +20,14 @@ import BaseIcon from "@/components/base/BaseIcon.vue";
 import BaseSpinner from "@/components/base/BaseSpinner.vue";
 import { isSshUrl as isSshRepoUrl } from "@/components/setup/url";
 import SshKeyFields from "@/components/SshKeyFields.vue";
-import { useActiveRepo, useDialog, useSecureClaim, useToast, useWipeOnLeave } from "@/composables";
+import {
+  useActiveRepo,
+  useDialog,
+  useSecureClaim,
+  useSshHostTrust,
+  useToast,
+  useWipeOnLeave,
+} from "@/composables";
 import { optionalPassphrase } from "@/utils/passphrase";
 import { Copy, LockOpen, Trash2, TriangleAlert } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
@@ -31,6 +39,7 @@ const { toast } = useToast();
 const { dialog } = useDialog();
 const router = useRouter();
 const activeRepo = useActiveRepo();
+const { confirmSshHost } = useSshHostTrust();
 
 const publicKey = ref("");
 const privateKey = ref("");
@@ -54,6 +63,9 @@ const { withClaim, release: releaseSecure } = useSecureClaim();
 // config. The two cannot diverge until URL editing exists (R099 owns that
 // dual write).
 const repoUrl = ref("");
+// The server identity confirmed for this repository; null until there is one.
+const hostKey = ref<string | null>(null);
+const checkingHost = ref(false);
 const newKey = ref("");
 const newPassphrase = ref("");
 const verifying = ref(false);
@@ -61,7 +73,8 @@ const replacing = ref(false);
 const sshFields = ref<InstanceType<typeof SshKeyFields> | null>(null);
 const canRotate = computed(() => isSshRepoUrl(repoUrl.value));
 const busy = computed(
-  () => exporting.value || removing.value || verifying.value || replacing.value,
+  () =>
+    exporting.value || removing.value || verifying.value || replacing.value || checkingHost.value,
 );
 const canReplace = computed(() => newKey.value.trim().length > 0 && !busy.value);
 
@@ -119,12 +132,44 @@ async function loadRepoUrl() {
   try {
     const config = await getConfig();
     repoUrl.value = config.url;
+    hostKey.value = config.ssh_host_key ?? null;
   } catch (e) {
     // A failed load surfaces as the page error and leaves the replace section
     // hidden (an empty URL classifies as non-SSH) — the public-key half of
     // the page still works.
     const appError = e as AppError;
     error.value = appError?.message || t("sshKey.loadFailed");
+  }
+}
+
+/** Have the user confirm the server's identity and save it. Resolves to whether
+ *  the repository now has a trusted server. */
+async function establishHost(repoId: string): Promise<boolean> {
+  const key = await confirmSshHost(repoUrl.value, hostKey.value);
+  if (!key) return false;
+  if (key !== hostKey.value) {
+    await trustSshHost(repoId, key);
+    hostKey.value = key;
+  }
+  return true;
+}
+
+async function checkHost() {
+  if (busy.value) return;
+  error.value = "";
+  checkingHost.value = true;
+  try {
+    const before = hostKey.value;
+    if (await establishHost(await activeRepo.currentId())) {
+      toast.success(
+        before === hostKey.value ? t("sshKey.hostUnchangedToast") : t("sshKey.hostTrustedToast"),
+      );
+    }
+  } catch (e) {
+    const appError = e as AppError;
+    error.value = appError?.message || t("sshKey.hostCheckFailed");
+  } finally {
+    checkingHost.value = false;
   }
 }
 
@@ -145,6 +190,12 @@ async function replaceKey() {
   }
   verifying.value = true;
   try {
+    // The probe logs in, so the server has to be trusted first.
+    if (!hostKey.value && !(await establishHost(repoId))) {
+      verifying.value = false;
+      error.value = t("common.sshHost.declined");
+      return;
+    }
     // Probe the candidate pair against the remote before saving it — refuse
     // to replace a working key with one that can't authenticate.
     await verifySshAuth(repoId, key, passphrase);
@@ -334,6 +385,22 @@ useWipeOnLeave(wipeSensitive);
         </BaseButton>
       </section>
     </template>
+
+    <!-- The server's identity: what gpm insists on before logging in. -->
+    <section v-if="canRotate" class="mt-6">
+      <h2 class="text-sm font-medium mb-2">{{ t("sshKey.hostLabel") }}</h2>
+      <pre v-if="hostKey" class="key-display">{{ hostKey }}</pre>
+      <BaseAlert v-else variant="warning">{{ t("sshKey.hostUnconfirmed") }}</BaseAlert>
+      <BaseButton
+        variant="action"
+        class="mt-2"
+        :loading="checkingHost"
+        :disabled="busy"
+        @click="checkHost"
+      >
+        {{ t("sshKey.hostCheck") }}
+      </BaseButton>
+    </section>
 
     <!-- Replace / add key — outside the noKey wrapper so it doubles as the
          re-add path after a removal. SSH remote URLs only (see canRotate). -->

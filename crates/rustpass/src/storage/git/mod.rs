@@ -27,6 +27,7 @@ mod commit;
 mod divergence;
 mod history;
 mod pull;
+pub(crate) mod ssh;
 #[cfg(test)]
 mod test_support;
 mod transport;

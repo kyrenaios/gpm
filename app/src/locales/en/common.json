@@ -188,6 +188,17 @@
     "publicKeyLabel": "Public Key",
     "publicKeyCopy": "Copy",
     "publicKeyHint": "Add this public key to your Git provider (e.g. GitHub → Settings → SSH keys)",
-    "errKeyGen": "Key generation failed"
+    "errKeyGen": "Key generation failed",
+    "kindClassic": "Ed25519",
+    "kindPostQuantum": "Post-quantum",
+    "kindPostQuantumHint": "ML-DSA-44 with Ed25519. Needs OpenSSH 10.6 or a provider that accepts ssh-mldsa44-ed25519 keys."
+  },
+  "sshHost": {
+    "newTitle": "Confirm this server",
+    "newMessage": "This is the first connection to this server. Compare its {algorithm} fingerprint with the one your server or provider shows:\n\n{fingerprint}\n\nOnly trust it if they match.",
+    "changedTitle": "Server identity changed",
+    "changedMessage": "The server now identifies itself with {algorithm}:\n\n{fingerprint}\n\nUntil now it was:\n\n{trusted}\n\nSomeone may be intercepting the connection. Only trust the new identity if you know the server's key was replaced.",
+    "trust": "Trust server",
+    "declined": "Not connected: the server's identity was not confirmed."
   }
 }

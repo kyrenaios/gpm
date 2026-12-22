@@ -15,6 +15,9 @@
 //! `AppHandle` run against a headless [`MockRuntime`] app
 //! (`tauri::test::mock_builder`) rather than a real webview.
 
+// Classic age recipients are deprecated upstream; existing stores still use them.
+#![allow(deprecated)]
+
 mod background_sync;
 mod clipboard_clear;
 mod gate_idle;

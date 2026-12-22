@@ -188,6 +188,17 @@
     "publicKeyLabel": "公钥",
     "publicKeyCopy": "复制",
     "publicKeyHint": "将此公钥添加到你的 Git 提供商（例如 GitHub → Settings → SSH keys）",
-    "errKeyGen": "密钥生成失败"
+    "errKeyGen": "密钥生成失败",
+    "kindClassic": "Ed25519",
+    "kindPostQuantum": "后量子",
+    "kindPostQuantumHint": "ML-DSA-44 与 Ed25519 组合。需要 OpenSSH 10.6，或支持 ssh-mldsa44-ed25519 密钥的服务商。"
+  },
+  "sshHost": {
+    "newTitle": "确认此服务器",
+    "newMessage": "这是首次连接此服务器。请将其 {algorithm} 指纹与服务器或服务商提供的指纹进行比对：\n\n{fingerprint}\n\n仅在两者一致时信任。",
+    "changedTitle": "服务器身份已更改",
+    "changedMessage": "服务器现在使用的 {algorithm} 身份为：\n\n{fingerprint}\n\n此前为：\n\n{trusted}\n\n连接可能正被拦截。仅当你确知服务器密钥已更换时，才信任新的身份。",
+    "trust": "信任服务器",
+    "declined": "未连接：服务器身份未经确认。"
   }
 }

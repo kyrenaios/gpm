@@ -4,6 +4,9 @@
 
 //! Shared test helpers used across integration test files.
 
+// Classic age recipients are deprecated upstream; existing stores still use them.
+#![allow(deprecated)]
+
 use std::io::Write;
 use std::path::Path;
 use std::str::FromStr;

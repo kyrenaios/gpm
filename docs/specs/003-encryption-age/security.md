@@ -25,12 +25,19 @@ no secret reaches the WebView. This is the same trust boundary the `age` CLI and
 assume: the user trusts the binary they installed. A missing binary surfaces as `PluginUnavailable`,
 not a silent write failure. Desktop only — Android can't run such a binary.
 
-## Recognition vs decrypt (PQ / plugin identities)
+## Post-quantum keys
 
-Post-quantum (`age1pq1...`) and plugin (`AGE-PLUGIN-...`) keys are **recognized** and surface a
-clear "not supported yet" status rather than a parse failure, so the user knows the key type instead
-of seeing a generic error. Full PQ decrypt is blocked on upstream rage; plugin-identity decrypt is
-future work. PQ stanza length is strictly validated and PQ/non-PQ recipient mixing is forbidden.
+Post-quantum hybrid identities and recipients (`AGE-SECRET-KEY-PQ-1...` / `age1pq1...`, ML-KEM-768 +
+X25519) are fully supported through the `age` crate; interop with the reference `age` CLI is pinned
+by a test in both directions. They protect a store that is captured today against a future quantum
+computer. Mixing them with classic recipients is refused, because a file is only as strong as its
+weakest recipient. Switching an existing store over means re-encrypting it (`gopass` does this on a
+computer), and entries already in the git history stay readable with the old key.
+
+## Recognition vs decrypt (plugin identities)
+
+Plugin (`AGE-PLUGIN-...`) identities are **recognized** and surface a clear "not supported yet"
+status rather than a parse failure. Decrypting with one is future work.
 
 ## Error sanitization
 
@@ -38,5 +45,5 @@ Errors carry codes/generic descriptions only, never secrets (system-wide rule).
 
 ## Cross-references
 
-- PQ route-A/B decision, IDENTITY|RECIPIENT convention: `prd.md` §5.
+- IDENTITY|RECIPIENT convention: `prd.md` §5.
 - Hardware-key identity abstraction (shared reshape with 004): `prd.md` §5.

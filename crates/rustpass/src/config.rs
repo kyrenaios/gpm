@@ -699,20 +699,27 @@ impl Config {
         crypto: crypto::BackendKind,
     ) -> Result<(), Error> {
         // Decompose the in-memory auth into the persisted flat fields.
-        let (pat, ssh_key, ssh_passphrase) = match auth {
-            GitAuth::None => (None, None, None),
-            GitAuth::Pat(token) => (Some(token.as_str()), None, None),
+        let (pat, ssh_key, ssh_passphrase, ssh_host_key) = match auth {
+            GitAuth::None => (None, None, None, None),
+            GitAuth::Pat(token) => (Some(token.as_str()), None, None, None),
             GitAuth::Ssh {
                 private_key,
                 passphrase,
+                host_key,
                 ..
-            } => (None, Some(private_key.as_str()), passphrase.as_deref()),
+            } => (
+                None,
+                Some(private_key.as_str()),
+                passphrase.as_deref(),
+                host_key.clone(),
+            ),
         };
         let config = RepoConfig {
             url: url.to_string(),
             pat: pat.map(String::from),
             ssh_key: ssh_key.map(String::from),
             ssh_passphrase: ssh_passphrase.map(String::from),
+            ssh_host_key,
             local_path: local_path.to_string(),
             // Setup never pins the default — left `None` so an uncustomized
             // identity auto-tracks the shipped default across versions.
@@ -1086,6 +1093,11 @@ pub struct RepoConfig {
     /// Optional passphrase for encrypted SSH key.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub ssh_passphrase: Option<String>,
+    /// The SSH server host key the user confirmed
+    /// (`<algorithm> SHA256:<fingerprint>`). Public, but security-relevant:
+    /// sealed with the rest of this file so it cannot be swapped.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub ssh_host_key: Option<String>,
     /// Local filesystem path where the repo is cloned.
     pub local_path: String,
     /// Optional git commit author name; `None` uses the app default.
@@ -1143,6 +1155,7 @@ impl fmt::Debug for RepoConfig {
                 "ssh_passphrase",
                 &self.ssh_passphrase.as_ref().map(|_| "[REDACTED]"),
             )
+            .field("ssh_host_key", &self.ssh_host_key)
             .field("local_path", &self.local_path)
             .field("commit_user_name", &self.commit_user_name)
             .field("commit_user_email", &self.commit_user_email)
@@ -1173,6 +1186,9 @@ pub struct RedactedRepoConfig {
     /// `"[REDACTED]"` when an SSH passphrase is configured, omitted when absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ssh_passphrase: Option<&'static str>,
+    /// The confirmed SSH server host key (public).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ssh_host_key: Option<String>,
     /// Local filesystem path of the cloned repo.
     pub local_path: String,
     /// Optional git commit author name.
@@ -1230,6 +1246,7 @@ impl RepoConfig {
             self.ssh_key.as_deref(),
             self.ssh_passphrase.as_deref(),
         )
+        .with_host_key(self.ssh_host_key.clone())
     }
 
     /// Build a [`RedactedRepoConfig`] safe to ship in a diagnostics export:
@@ -1242,6 +1259,7 @@ impl RepoConfig {
             pat: self.pat.as_ref().map(|_| "[REDACTED]"),
             ssh_key: self.ssh_key.as_ref().map(|_| "[REDACTED]"),
             ssh_passphrase: self.ssh_passphrase.as_ref().map(|_| "[REDACTED]"),
+            ssh_host_key: self.ssh_host_key.clone(),
             local_path: self.local_path.clone(),
             commit_user_name: self.commit_user_name.clone(),
             commit_user_email: self.commit_user_email.clone(),
@@ -2145,6 +2163,7 @@ mod tests {
                 username,
                 private_key,
                 passphrase,
+                host_key: _,
             } => {
                 assert_eq!(username, "git");
                 assert_eq!(private_key, "test-key");

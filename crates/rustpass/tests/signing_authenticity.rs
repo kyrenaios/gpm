@@ -21,8 +21,10 @@ mod common;
 
 use std::path::Path;
 
+use getrandom::SysRng;
 use git2::{Repository, Signature};
-use ssh_key::{Algorithm, HashAlg, LineEnding, PrivateKey, rand_core::OsRng};
+use ssh_key::rand_core::UnwrapErr;
+use ssh_key::{Algorithm, HashAlg, LineEnding, PrivateKey};
 
 use rustpass::signing::{CommitSigStatus, VerifyMode, fingerprint_of_public_key};
 use rustpass::{GitAuth, store::Store};
@@ -35,7 +37,7 @@ struct SigningFixture {
 }
 
 fn signing_fixture() -> SigningFixture {
-    let private = PrivateKey::random(&mut OsRng, Algorithm::Ed25519).expect("keygen");
+    let private = PrivateKey::random(&mut UnwrapErr(SysRng), Algorithm::Ed25519).expect("keygen");
     let public_key = private.public_key().to_openssh().expect("pubkey");
     let fingerprint = fingerprint_of_public_key(&public_key).expect("fingerprint");
     SigningFixture {

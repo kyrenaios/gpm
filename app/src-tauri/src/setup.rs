@@ -93,6 +93,9 @@ pub(crate) struct VerifiedIdentityResult {
 pub(crate) enum CreateIdentityKind {
     /// Native x25519 age identity.
     Age,
+    /// Post-quantum hybrid (ML-KEM-768 + X25519) age identity.
+    #[serde(rename = "age_pq")]
+    AgePq,
     /// ed25519 SSH keypair.
     Ssh,
 }
@@ -190,6 +193,7 @@ pub(crate) async fn clone_repo(
     pat: Option<String>,
     ssh_key: Option<String>,
     ssh_passphrase: Option<String>,
+    ssh_host_key: Option<String>,
 ) -> Result<(), Error> {
     log::info!("setup: clone {}", rustpass::config::redact_url(&repo_url));
     let store = state.store.clone();
@@ -201,7 +205,8 @@ pub(crate) async fn clone_repo(
             pat.as_deref(),
             ssh_key.as_deref(),
             ssh_passphrase.as_deref(),
-        );
+        )
+        .with_host_key(ssh_host_key);
         store
             .clone_only_with(&repo_url, &auth, Some(cancel), Some(tx))
             .await
@@ -216,6 +221,19 @@ pub(crate) async fn clone_repo(
             rustpass::config::redact_url(&e.to_string())
         );
     })
+}
+
+/// Fetch the host key an SSH remote presents (`<algorithm> SHA256:<fingerprint>`)
+/// so the user can confirm it before gpm logs in. Nothing is trusted or stored
+/// here; the confirmed value comes back through the setup commands or
+/// [`crate::config::trust_ssh_host`].
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+pub(crate) async fn probe_ssh_host(repo_url: String) -> Result<String, Error> {
+    log::info!("setup: probe-ssh-host");
+    rustpass::probe_ssh_host(&repo_url)
+        .await
+        .inspect_err(|e| log::warn!("setup: probe-ssh-host failed: {e}"))
 }
 
 /// Mint a fresh identity for the create flow and stage it in backend
@@ -254,6 +272,18 @@ pub(crate) fn generate_identity_core(
                 generated.recipient.clone(),
                 IdentityInfo {
                     key_type: KeyType::X25519,
+                    encrypted: false,
+                    recipient: Some(generated.recipient),
+                },
+            )
+        }
+        CreateIdentityKind::AgePq => {
+            let generated = rustpass::crypto::generate_age_pq_identity();
+            (
+                generated.identity,
+                generated.recipient.clone(),
+                IdentityInfo {
+                    key_type: KeyType::PostQuantum,
                     encrypted: false,
                     recipient: Some(generated.recipient),
                 },
@@ -303,6 +333,7 @@ pub(crate) async fn create_store(
     pat: Option<String>,
     ssh_key: Option<String>,
     ssh_passphrase: Option<String>,
+    ssh_host_key: Option<String>,
     recipient: String,
 ) -> Result<(), Error> {
     log::info!("setup: create-store");
@@ -310,7 +341,8 @@ pub(crate) async fn create_store(
         pat.as_deref(),
         ssh_key.as_deref(),
         ssh_passphrase.as_deref(),
-    );
+    )
+    .with_host_key(ssh_host_key);
     state
         .store
         .create_store(repo_url.as_deref(), &auth, &recipient)
@@ -336,6 +368,7 @@ pub(crate) async fn create_gpg_store(
     pat: Option<String>,
     ssh_key: Option<String>,
     ssh_passphrase: Option<String>,
+    ssh_host_key: Option<String>,
 ) -> Result<(), Error> {
     log::info!("setup: create-gpg-store");
     // Read (clone) the staged identity text — do NOT take() it; the subsequent
@@ -360,7 +393,8 @@ pub(crate) async fn create_gpg_store(
         pat.as_deref(),
         ssh_key.as_deref(),
         ssh_passphrase.as_deref(),
-    );
+    )
+    .with_host_key(ssh_host_key);
     state
         .store
         .create_gpg_store(repo_url.as_deref(), &auth, &identity)
@@ -450,7 +484,10 @@ pub(crate) async fn pick_identity_file(
     })?;
 
     let (info, recipient, gpg) = match classify_identity(&picked.bytes) {
-        IdentityType::X25519 | IdentityType::SshEd25519 | IdentityType::SshRsa => {
+        IdentityType::X25519
+        | IdentityType::PostQuantum
+        | IdentityType::SshEd25519
+        | IdentityType::SshRsa => {
             let info = rustpass::recipient::validate_identity(text)?;
             // validate_identity already derives the recipient when no passphrase
             // is needed; reuse it instead of deriving a second time.
@@ -469,12 +506,6 @@ pub(crate) async fn pick_identity_file(
                 None,
                 None,
             )
-        }
-        IdentityType::PostQuantum => {
-            return Err(Error::new(
-                ErrorCode::PostQuantumNotSupported,
-                "Post-quantum (ML-KEM-768 / X-Wing) age keys aren't supported yet",
-            ));
         }
         IdentityType::Plugin => {
             // An age plugin identity (age-plugin-yubikey, …). Recognized, but
@@ -734,6 +765,7 @@ pub(crate) async fn setup(
     pat: Option<String>,
     ssh_key: Option<String>,
     ssh_passphrase: Option<String>,
+    ssh_host_key: Option<String>,
     identity: String,
     identity_passphrase: Option<String>,
 ) -> Result<(), Error> {
@@ -747,7 +779,8 @@ pub(crate) async fn setup(
             pat.as_deref(),
             ssh_key.as_deref(),
             ssh_passphrase.as_deref(),
-        );
+        )
+        .with_host_key(ssh_host_key);
         store
             .configure_with(
                 &repo_url,
@@ -995,6 +1028,18 @@ mod tests {
             "staged identity: {}",
             pending.identity.as_str()
         );
+    }
+
+    #[tokio::test]
+    async fn age_pq_mints_and_stages_a_post_quantum_secret() {
+        let (state, _dir) = pending_state().await;
+        let kind: CreateIdentityKind = serde_json::from_str("\"age_pq\"").expect("wire name");
+        let recipient = generate_identity_core(&state, kind, None).expect("age pq mint");
+        assert!(recipient.starts_with("age1pq1"));
+        let guard = state.pending_identity.lock().expect("lock");
+        let pending = guard.as_ref().expect("identity staged");
+        assert_eq!(pending.info.key_type, KeyType::PostQuantum);
+        assert!(pending.identity.starts_with("AGE-SECRET-KEY-PQ-1"));
     }
 
     #[tokio::test]

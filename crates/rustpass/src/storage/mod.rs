@@ -73,6 +73,10 @@ pub enum GitAuth {
         private_key: String,
         /// Optional passphrase for encrypted key.
         passphrase: Option<String>,
+        /// The server host key the user confirmed, as returned by
+        /// [`probe_ssh_host`]. Without one, only a server listed in
+        /// `known_hosts` is trusted.
+        host_key: Option<String>,
     },
 }
 
@@ -84,9 +88,12 @@ impl fmt::Debug for GitAuth {
         match self {
             GitAuth::None => f.debug_tuple("None").finish(),
             GitAuth::Pat(_) => f.debug_tuple("Pat").field(&"[REDACTED]").finish(),
-            GitAuth::Ssh { username, .. } => f
+            GitAuth::Ssh {
+                username, host_key, ..
+            } => f
                 .debug_struct("Ssh")
                 .field("username", username)
+                .field("host_key", host_key)
                 .field("private_key", &"[REDACTED]")
                 .field("passphrase", &"[REDACTED]")
                 .finish(),
@@ -113,8 +120,32 @@ impl GitAuth {
             username: "git".to_string(),
             private_key: ssh_key.to_string(),
             passphrase: ssh_passphrase.map(String::from),
+            host_key: None,
         }
     }
+
+    /// Pin the server host key an SSH login must see. No effect on other kinds.
+    #[must_use]
+    pub fn with_host_key(mut self, key: Option<String>) -> GitAuth {
+        if let GitAuth::Ssh { host_key, .. } = &mut self {
+            *host_key = key;
+        }
+        self
+    }
+}
+
+/// Fetch the host key of an SSH remote for the user to confirm, as
+/// `<algorithm> SHA256:<fingerprint>`. Connects but neither trusts the server
+/// nor logs in.
+///
+/// # Errors
+///
+/// [`ErrorCode::SshHostKey`](crate::ErrorCode::SshHostKey) if `url` is not an
+/// SSH remote, [`ErrorCode::NetworkError`](crate::ErrorCode::NetworkError) if
+/// the server cannot be reached.
+pub async fn probe_ssh_host(url: &str) -> Result<String, Error> {
+    let url = url.to_string();
+    tokio::task::spawn_blocking(move || git::ssh::probe_host_key(&url)).await?
 }
 
 /// Resolve sparse optional credential fields to a [`GitAuth`], applying the
@@ -157,6 +188,7 @@ mod git_auth_tests {
                 username,
                 private_key,
                 passphrase,
+                host_key: _,
             } => {
                 assert_eq!(
                     username, "git",
@@ -994,6 +1026,7 @@ mod tests {
             username: "git".to_string(),
             private_key: "-----BEGIN OPENSSH PRIVATE KEY-----".to_string(),
             passphrase: Some("ssh-pass".to_string()),
+            host_key: None,
         };
         let out = format!("{ssh:?}");
         assert!(out.contains("[REDACTED]"), "Ssh should redact: {out}");

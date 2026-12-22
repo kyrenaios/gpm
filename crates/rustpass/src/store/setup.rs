@@ -152,7 +152,11 @@ impl Store {
                 .write_file_atomic(self.recipients_file()?, &recipients_bytes)
                 .await?;
 
-            let message = format!("Initialized Store for {recipient}");
+            // A post-quantum recipient is ~2 KB; keep the commit subject readable.
+            let shown = recipient
+                .get(..64)
+                .map_or(recipient.to_string(), |s| format!("{s}…"));
+            let message = format!("Initialized Store for {shown}");
             let rel_paths = vec![self.recipients_file()?.to_string()];
             self.storage()?.commit_initial(&rel_paths, &message).await?;
 

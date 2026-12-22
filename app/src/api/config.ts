@@ -67,6 +67,14 @@ export async function setSshKey(
 }
 
 /**
+ * Trust `hostKey` (from `probeSshHost`, confirmed by the user) as the identity of
+ * the repository's SSH server. Returns the updated config.
+ */
+export async function trustSshHost(repoId: string, hostKey: string): Promise<RepoConfig> {
+  return invoke<RepoConfig>("trust_ssh_host", { repoId, hostKey });
+}
+
+/**
  * Validate a candidate SSH key + optional passphrase against the remote before
  * saving them: the same read-only throwaway-ref probe as
  * {@link verifyGitAuth}, plus a local parse + passphrase check (so an invalid

@@ -29,6 +29,7 @@ export * from "./useSecretReveal";
 export * from "./useSecureClaim";
 export * from "./useSecureScreen";
 export * from "./useSecuritySettings";
+export * from "./useSshHostTrust";
 export * from "./useToast";
 export * from "./useWipeOnLeave";
 

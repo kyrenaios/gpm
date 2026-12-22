@@ -77,14 +77,16 @@ const pf = ref<InstanceType<typeof PassphraseField> | null>(null);
 // the pasted identity changes (watches below) so a stale ack can't carry
 // across contexts or be reused for a different committed value.
 const ackX25519 = ref(false);
-// Required only on the paste+x25519 seal path, and only once a passphrase is
+// A native age key (classic or post-quantum): stored as-is unless the user adds
+// a passphrase here, unlike an SSH key which brings its own.
+const isNativeAge = computed(
+  () => identityType.value === "x25519" || identityType.value === "post_quantum",
+);
+// Required only on the paste+native-age seal path, and only once a passphrase is
 // actually typed (empty optional = plaintext = no lockout risk).
 const ackRequired = computed(
   () =>
-    identitySource.value === "paste" &&
-    identityType.value === "x25519" &&
-    !!passphrase.value &&
-    !ackX25519.value,
+    identitySource.value === "paste" && isNativeAge.value && !!passphrase.value && !ackX25519.value,
 );
 // Ack is value-bound: any edit to the passphrase invalidates it.
 watch(
@@ -392,22 +394,17 @@ watch(identity, (val) => {
     isIdentityEncrypted.value = false;
     return;
   }
-  if (trimmed.startsWith("AGE-SECRET-KEY-PQ-1")) {
-    identityType.value = "post_quantum";
-    isIdentityEncrypted.value = false;
-    return;
-  }
   if (trimmed.startsWith("AGE-PLUGIN-")) {
     identityType.value = "plugin";
     isIdentityEncrypted.value = false;
     return;
   }
   if (trimmed.startsWith("AGE-SECRET-KEY-")) {
-    identityType.value = "x25519";
+    identityType.value = trimmed.startsWith("AGE-SECRET-KEY-PQ-1") ? "post_quantum" : "x25519";
     isIdentityEncrypted.value = false;
     // Completeness gate: a full key line (prefix + ≥1 non-space). Do NOT
     // hardcode the bech32 length — let the backend parse decide validity.
-    if (/^AGE-SECRET-KEY-1\S/m.test(trimmed)) void deriveRecipient(trimmed);
+    if (/^AGE-SECRET-KEY-(PQ-)?1\S/m.test(trimmed)) void deriveRecipient(trimmed);
     return;
   }
   const isSsh =
@@ -680,11 +677,7 @@ onUnmounted(clearPendingFile);
     </div>
 
     <!-- Inline unsupported / malformed alerts for the pasted key. -->
-    <BaseAlert v-if="identityType === 'post_quantum'" variant="warning">
-      <BaseIcon :icon="TriangleAlert" :size="14" class="inline-block align-middle" />
-      {{ t("setup.identity.unsupportedPq") }}
-    </BaseAlert>
-    <BaseAlert v-else-if="identityType === 'plugin'" variant="warning">
+    <BaseAlert v-if="identityType === 'plugin'" variant="warning">
       <BaseIcon :icon="TriangleAlert" :size="14" class="inline-block align-middle" />
       {{ t("setup.identity.unsupportedPlugin") }}
     </BaseAlert>
@@ -725,9 +718,9 @@ onUnmounted(clearPendingFile);
       <small class="text-xs text-muted">{{ t("setup.identity.sshVerifyHint") }}</small>
     </div>
 
-    <!-- Optional seal encryption (paste path; x25519 keys only) -->
+    <!-- Optional seal encryption (paste path; native age keys only) -->
     <PassphraseField
-      v-else-if="identitySource === 'paste' && identityType === 'x25519'"
+      v-else-if="identitySource === 'paste' && isNativeAge"
       ref="pf"
       id="identity-passphrase"
       v-model="passphrase"
@@ -750,7 +743,7 @@ onUnmounted(clearPendingFile);
          field above decrypts an existing key rather than setting a new seal
          passphrase, so it gets no ack. -->
     <PassphraseUnrecoverableAck
-      v-if="identitySource === 'paste' && identityType === 'x25519' && passphrase"
+      v-if="identitySource === 'paste' && isNativeAge && passphrase"
       v-model="ackX25519"
     />
 

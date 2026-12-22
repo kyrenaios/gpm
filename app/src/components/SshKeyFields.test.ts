@@ -53,10 +53,24 @@ describe("SshKeyFields", () => {
 
     expect(invoke).toHaveBeenCalledWith("generate_ssh_key", {
       passphrase: null,
+      postQuantum: false,
     });
     const keyEvents = w.emitted("update:sshKey")!;
     expect(keyEvents[keyEvents.length - 1]).toEqual([KEY_PAIR.private_key]);
     expect(w.text()).toContain(KEY_PAIR.public_key);
+  });
+
+  it("generates a post-quantum key when that kind is chosen", async () => {
+    const w = mount(SshKeyFields, { props: { sshKey: "", sshPassphrase: "" } });
+    await w.findAll('input[name="ssh-key-source"]')[1]!.trigger("change");
+    await w.findAll('input[name="ssh-key-kind"]')[1]!.trigger("change");
+    expect(w.text()).toContain("OpenSSH 10.6");
+    await findButton(w, "Generate SSH Key")!.trigger("click");
+    await flushPromises();
+    expect(invoke).toHaveBeenCalledWith("generate_ssh_key", {
+      passphrase: null,
+      postQuantum: true,
+    });
   });
 
   it("generate with an unconfirmed passphrase does not call keygen and surfaces the error", async () => {
@@ -121,6 +135,7 @@ describe("SshKeyFields", () => {
 
     expect(invoke).toHaveBeenCalledWith("generate_ssh_key", {
       passphrase: " pw ",
+      postQuantum: false,
     });
   });
 

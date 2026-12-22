@@ -49,12 +49,31 @@ commits, or tampering with a signed commit's contents (any edit invalidates the 
 
 **Does not defeat**: the signing key itself being compromised (rotation/revocation is the
 countermeasure — and gpm does not yet honor revocation); a malicious commit made before the feature
-was enabled (verification is forward-looking — use History to audit the past); transport-level
-spoofing (HTTPS/SSH transport trust).
+was enabled (verification is forward-looking — use History to audit the past). Transport-level
+spoofing is a separate layer, below.
 
 **Irreducible first-use assumption:** trusting the current HEAD's signer at enable time assumes HEAD
 isn't already an attacker commit. The explicit confirm step is the mitigation; History is the escape
 hatch.
+
+## Transport: who we are talking to
+
+**HTTPS** trusts the public WebPKI roots bundled with the app.
+
+**SSH** trusts one host key per repository: the one the user confirmed against its fingerprint. It
+is pinned in the sealed `repo.json` together with its algorithm. gpm checks it before logging in, so
+an unknown or impostor server learns nothing about the user's key. A changed key is a hard stop with
+a warning, never a prompt during sync; the user re-confirms deliberately on the SSH key page. Only
+the pinned algorithm is negotiated, so a server that adds a second host key does not raise a false
+alarm. On desktop, servers already listed in `~/.ssh/known_hosts` are trusted without a pin. The
+first confirmation is trust-on-first-use: its strength is that of the user's fingerprint comparison.
+
+The SSH client is `russh`, not libgit2's libssh2, which supports neither post-quantum keys nor a
+host key policy that works without a `known_hosts` file. With a capable server the whole login is
+post-quantum hybrid: key exchange (`mlkem768x25519-sha256`), server identity and user key
+(`ssh-mldsa44-ed25519`). SHA-1 RSA signatures are never offered or accepted. russh parses data from
+a server that has not proven its identity yet, and has had denial-of-service advisories there: keep
+it current. A compromised transport still only sees encrypted entries and their names.
 
 ## Working-tree tampering (accepted limitation)
 

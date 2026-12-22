@@ -17,7 +17,7 @@ import { invoke } from "@tauri-apps/api/core";
  */
 
 /** Kind of identity to mint for the create flow (mirrors Rust `CreateIdentityKind`). */
-export type CreateIdentityKind = "age" | "ssh";
+export type CreateIdentityKind = "age" | "age_pq" | "ssh";
 
 /** A crypto/identity key type (mirrors Rust `KeyType`, including `"gpg"`). */
 export type KeyType = "x25519" | "ssh_ed25519" | "ssh_rsa" | "plugin" | "post_quantum" | "gpg";
@@ -75,15 +75,25 @@ export async function isRepoReady(): Promise<boolean> {
 
 /**
  * Clone the remote into the local store. `pat` is HTTPS-only; `sshKey` /
- * `sshPassphrase` are SSH-only (pass `null` for the unused pair).
+ * `sshPassphrase` / `sshHostKey` are SSH-only (pass `null` for the unused ones).
  */
 export async function cloneRepo(
   repoUrl: string,
   pat: string | null,
   sshKey: string | null,
   sshPassphrase: string | null,
+  sshHostKey: string | null,
 ): Promise<void> {
-  await invoke("clone_repo", { repoUrl, pat, sshKey, sshPassphrase });
+  await invoke("clone_repo", { repoUrl, pat, sshKey, sshPassphrase, sshHostKey });
+}
+
+/**
+ * Fetch the host key an SSH remote presents, as `<algorithm> SHA256:<fingerprint>`.
+ * Nothing is trusted or stored: show it to the user, then pass the confirmed value
+ * as `sshHostKey` (setup) or to `trustSshHost` (existing repository).
+ */
+export async function probeSshHost(repoUrl: string): Promise<string> {
+  return invoke<string>("probe_ssh_host", { repoUrl });
 }
 
 /**
@@ -109,6 +119,7 @@ export async function createStore(
   pat: string | null,
   sshKey: string | null,
   sshPassphrase: string | null,
+  sshHostKey: string | null,
 ): Promise<void> {
   await invoke("create_store", {
     recipient,
@@ -116,6 +127,7 @@ export async function createStore(
     pat,
     sshKey,
     sshPassphrase,
+    sshHostKey,
   });
 }
 
@@ -131,8 +143,9 @@ export async function createGpgStore(
   pat: string | null,
   sshKey: string | null,
   sshPassphrase: string | null,
+  sshHostKey: string | null,
 ): Promise<void> {
-  await invoke("create_gpg_store", { repoUrl, pat, sshKey, sshPassphrase });
+  await invoke("create_gpg_store", { repoUrl, pat, sshKey, sshPassphrase, sshHostKey });
 }
 
 /** List the store's public recipients (may be empty for a fresh local store). */

@@ -44,11 +44,15 @@ export async function changePassphrase(
 
 /**
  * Generate a fresh SSH key pair for the repo remote. `passphrase` (optional)
- * protects the private key at rest. Returns both halves so the caller can wire
+ * protects the private key at rest. `postQuantum` picks `ssh-mldsa44-ed25519`
+ * over ed25519; the server must support it. Returns both halves so the caller can wire
  * the private key into the auth fields and surface the public key.
  */
-export async function generateSshKey(passphrase: string | null): Promise<SshKeyPairResult> {
-  return invoke<SshKeyPairResult>("generate_ssh_key", { passphrase });
+export async function generateSshKey(
+  passphrase: string | null,
+  postQuantum: boolean,
+): Promise<SshKeyPairResult> {
+  return invoke<SshKeyPairResult>("generate_ssh_key", { passphrase, postQuantum });
 }
 
 /** Read the identity's SSH public key (for display / copy to the remote). */

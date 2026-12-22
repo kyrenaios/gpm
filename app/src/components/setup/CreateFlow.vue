@@ -19,7 +19,7 @@ import BaseIcon from "@/components/base/BaseIcon.vue";
 import BaseSegmentedControl from "@/components/base/BaseSegmentedControl.vue";
 import PassphraseField from "@/components/PassphraseField.vue";
 import PassphraseUnrecoverableAck from "@/components/PassphraseUnrecoverableAck.vue";
-import { resolveActiveRepoId, useWipeOnLeave } from "@/composables";
+import { resolveActiveRepoId, useSshHostTrust, useWipeOnLeave } from "@/composables";
 import { optionalPassphrase } from "@/utils/passphrase";
 import { CircleCheck, KeyRound } from "@lucide/vue";
 import { computed, onUnmounted, ref, watch } from "vue";
@@ -28,6 +28,7 @@ import RepoAuthFields from "./RepoAuthFields.vue";
 import { isSshUrl as isSshRepoUrl, truncateKey } from "./url";
 
 const { t } = useI18n();
+const { confirmSshHost } = useSshHostTrust();
 
 // The public recipient of the generated identity — the only part the frontend
 // ever holds. The secret identity itself lives in backend state (staged by
@@ -66,7 +67,7 @@ const isSshUrl = computed(() => isSshRepoUrl(repoUrl.value));
 // Ack is only required when an age seal passphrase has actually been typed
 // (empty optional = plaintext = no lockout risk).
 const ackRequired = computed(
-  () => identityKind.value === "age" && !!passphrase.value && !ackAge.value,
+  () => identityKind.value !== "ssh" && !!passphrase.value && !ackAge.value,
 );
 // Invalidate the ack when the typed passphrase changes — each distinct
 // committed value gets its own acknowledgment. selectKind() still resets it
@@ -80,6 +81,7 @@ watch(passphrase, () => {
 // parameter resolves to CreateIdentityKind (not string).
 const IDENTITY_KIND_OPTIONS = computed<{ label: string; value: CreateIdentityKind }[]>(() => [
   { label: t("setup.create.tabAge"), value: "age" },
+  { label: t("setup.create.tabAgePq"), value: "age_pq" },
   { label: t("setup.create.tabSsh"), value: "ssh" },
 ]);
 
@@ -144,7 +146,7 @@ async function generate() {
       mintedSshPassphrase.value = passphrase.value || null;
       recipient.value = await generateIdentity("ssh", mintedSshPassphrase.value);
     } else {
-      recipient.value = await generateIdentity("age", null);
+      recipient.value = await generateIdentity(identityKind.value, null);
     }
   } catch (e) {
     const appError = e as AppError;
@@ -206,6 +208,14 @@ async function onCreate() {
     // store is complete, skip straight to the (retry) push.
     const configured = await isConfigured();
     if (!configured) {
+      let hostKey: string | null = null;
+      if (hasRemote && isSshUrl.value) {
+        hostKey = await confirmSshHost(repoUrl.value.trim());
+        if (!hostKey) {
+          error.value = t("common.sshHost.declined");
+          return;
+        }
+      }
       // create_store bootstraps the local repo + seeds .age-recipients + (if a
       // remote is given) records origin. It does NOT push — the first push is
       // deferred until after the identity is durable (orphan-recipient guard).
@@ -215,6 +225,7 @@ async function onCreate() {
         hasRemote && !isSshUrl.value ? pat.value || null : null,
         hasRemote && isSshUrl.value ? sshKey.value : null,
         hasRemote && isSshUrl.value ? optionalPassphrase(sshPassphrase.value) : null,
+        hostKey,
       );
 
       // The identity was staged in backend state at generate time; this consumes
@@ -291,7 +302,7 @@ async function onCreate() {
     <!-- age seal: forced unrecoverable ack (only once a passphrase is
          typed; empty = plaintext = no lockout risk). SSH key-gen is out of
          scope — its passphrase uses SSH's own native protection. -->
-    <PassphraseUnrecoverableAck v-if="identityKind === 'age' && passphrase" v-model="ackAge" />
+    <PassphraseUnrecoverableAck v-if="identityKind !== 'ssh' && passphrase" v-model="ackAge" />
 
     <!-- Generate -->
     <BaseButton variant="secondary" :loading="generating" :disabled="loading" @click="generate">

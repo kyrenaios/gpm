@@ -87,6 +87,7 @@ pub use signing::{
 };
 pub use storage::{
     CancelSlot, CancelToken, GitAuth, GitProgress, ProgressSender, StoreBuilder, pick_auth,
+    probe_ssh_host,
 };
 pub use store::{
     CommitIdentity, DivergenceChoice, EntryConflictChoice, ExpectedEntry, ExpectedKind,

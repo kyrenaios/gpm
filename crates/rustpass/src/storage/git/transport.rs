@@ -282,7 +282,8 @@ pub(super) fn build_remote_callbacks<'a>(
 ) -> RemoteCallbacks<'a> {
     let mut callbacks = RemoteCallbacks::new();
     match auth {
-        GitAuth::None => {}
+        // SSH logs in inside its own transport; libgit2 never asks.
+        GitAuth::None | GitAuth::Ssh { .. } => {}
         GitAuth::Pat(token) => {
             let token = token.clone();
             let cancel_tok = cancel.cloned();
@@ -290,27 +291,6 @@ pub(super) fn build_remote_callbacks<'a>(
                 abort_if_cancelled(cancel_tok.as_ref())?;
                 git2::Cred::userpass_plaintext(&token, "")
                     .or_else(|_| git2::Cred::userpass_plaintext("", &token))
-            });
-        }
-        GitAuth::Ssh {
-            username,
-            private_key,
-            passphrase,
-        } => {
-            let username = username.clone();
-            let private_key = private_key.clone();
-            let passphrase = passphrase.clone();
-            let cancel_tok = cancel.cloned();
-            callbacks.credentials(move |_url, username_from_url, _allowed_types| {
-                abort_if_cancelled(cancel_tok.as_ref())?;
-                let user = username_from_url.unwrap_or(&username);
-                git2::Cred::ssh_key_from_memory(user, None, &private_key, passphrase.as_deref())
-                    .map_err(|e| {
-                        git2::Error::from_str(&format!(
-                            "SSH key error: {}. Ensure the key is in OpenSSH or PEM format.",
-                            e.message()
-                        ))
-                    })
             });
         }
     }
@@ -354,6 +334,7 @@ pub(super) fn fetch_remote_into_temp(
     auth: &GitAuth,
     cancel: Option<&CancelToken>,
 ) -> Result<(String, String, git2::Oid), Error> {
+    let _ssh = super::ssh::AuthScope::enter(auth, cancel)?;
     let branch = super::util::head_branch(repo, "fetch")?;
 
     let temp_ref = format!("refs/gpm/probe/{branch}");
@@ -386,6 +367,9 @@ pub(super) fn fetch_remote_into_temp(
 /// becomes `PushRejected` so the write path can distinguish "remote moved" from
 /// generic network/auth failures.
 pub(super) fn classify_push_error(msg: &str) -> Error {
+    if msg.contains(super::ssh::HOST_KEY_ERROR) {
+        return Error::new(ErrorCode::SshHostKey, msg);
+    }
     // libgit2 reports divergence variously: "non-fast-forward",
     // "cannot push non-fastforwardable reference", code "NotFastForward", plus
     // the server-side "rejected" / "fetch first". Match case-insensitively.
@@ -417,6 +401,10 @@ pub(super) fn classify_push_error(msg: &str) -> Error {
 
 /// Classify a git2 error message into the appropriate [`Error`].
 pub(super) fn classify_git_error(msg: &str) -> Error {
+    if let Some(at) = msg.find(super::ssh::HOST_KEY_ERROR) {
+        // Drop any wrapping prefix: the text itself tells the user what to do.
+        return Error::new(ErrorCode::SshHostKey, msg.get(at..).unwrap_or(msg));
+    }
     // Keyword classification uses the pre-redaction text; the message itself is
     // redacted below so a credentialed URL (e.g. `https://user:pat@host`) echoed
     // by libgit2 never reaches the WebView or the logs. Mirrors classify_push_error.
@@ -444,15 +432,18 @@ mod tests {
 
     use super::*;
 
-    /// git2 0.21 dropped `ssh`/`https` from its default feature set; without
-    /// the explicit Cargo.toml features libgit2 silently loses both transports
-    /// while every local-path test stays green. A refused loopback fetch
+    /// git2 0.21 dropped `https` from its default feature set; without the
+    /// explicit Cargo.toml feature libgit2 silently loses the transport while
+    /// every local-path test stays green. SSH is ours ([`super::super::ssh`]). A refused loopback fetch
     /// (port 9) proves the transport is compiled in: the failure must be
     /// connect-level, never "unsupported URL protocol".
     #[test]
     fn ssh_and_https_transports_are_compiled_in() {
         let dir = tempfile::tempdir().unwrap();
         let repo = Repository::init(dir.path()).unwrap();
+        let key = crate::ssh::generate_keypair(None).unwrap();
+        let auth = GitAuth::from_ssh(&key.private_key, None);
+        let _ssh = super::super::ssh::AuthScope::enter(&auth, None).unwrap();
         for url in ["ssh://git@127.0.0.1:9/x.git", "https://127.0.0.1:9/x.git"] {
             repo.remote("origin", url).unwrap();
             let no_refspecs: [&str; 0] = [];
@@ -464,7 +455,7 @@ mod tests {
             let msg = err.message().to_lowercase();
             assert!(
                 !msg.contains("unsupported") && !msg.contains("invalid url"),
-                "transport for {url} missing (git2 ssh/https features dropped?): {msg}"
+                "transport for {url} missing (git2 https feature or ssh registration dropped?): {msg}"
             );
             repo.remote_delete("origin").unwrap();
         }
@@ -495,6 +486,7 @@ mod tests {
             username: "git".to_string(),
             private_key: "secret-key-data".to_string(),
             passphrase: Some("secret-pass".to_string()),
+            host_key: None,
         };
         let debug = format!("{auth:?}");
         assert!(
@@ -509,6 +501,7 @@ mod tests {
             username: "git".to_string(),
             private_key: "key-data".to_string(),
             passphrase: None,
+            host_key: None,
         };
         let debug = format!("{auth:?}");
         assert!(

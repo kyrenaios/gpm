@@ -227,6 +227,24 @@ pub(crate) async fn set_ssh_key(
         .map(RepoConfigPublic::from)
 }
 
+/// Trust `host_key` as this repository's SSH server identity. The frontend has
+/// shown it to the user (see [`crate::setup::probe_ssh_host`]). Returns the
+/// updated repo config (masked).
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+pub(crate) async fn trust_ssh_host(
+    state: State<'_, AppState>,
+    repo_id: RepoId,
+    host_key: String,
+) -> Result<RepoConfigPublic, Error> {
+    log::info!("config: trust-ssh-host");
+    state
+        .repo(&repo_id)?
+        .trust_ssh_host(host_key)
+        .await
+        .map(RepoConfigPublic::from)
+}
+
 /// Validate a PAT against the remote before saving it: a read-only `git fetch`
 /// into a throwaway ref (HEAD untouched). Throws on auth/network failure so the
 /// UI can refuse to save a bad token. Runs cancellably (R034): a user cancel

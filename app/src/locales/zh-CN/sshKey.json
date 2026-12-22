@@ -20,5 +20,11 @@
   "verifying": "验证中…",
   "verifyFailed": "无法在远端验证新密钥。",
   "replaceFailed": "替换密钥失败。",
-  "replacedToast": "SSH 密钥已替换"
+  "replacedToast": "SSH 密钥已替换",
+  "hostLabel": "服务器身份",
+  "hostUnconfirmed": "此服务器尚未确认，gpm 不会连接。",
+  "hostCheck": "检查服务器",
+  "hostTrustedToast": "已信任服务器",
+  "hostUnchangedToast": "服务器身份未变",
+  "hostCheckFailed": "无法检查服务器"
 }

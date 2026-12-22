@@ -9,10 +9,11 @@
 
 use std::fmt;
 
-use ssh_key::{Algorithm, LineEnding, PrivateKey, rand_core::OsRng};
+use ssh_key::{Algorithm, LineEnding, PrivateKey};
 use zeroize::Zeroizing;
 
 use crate::error::{Error, ErrorCode};
+use crate::rng::os_rng;
 
 /// A generated SSH keypair.
 pub struct SshKeyPair {
@@ -33,16 +34,35 @@ impl fmt::Debug for SshKeyPair {
     }
 }
 
-/// Generate a new ed25519 SSH keypair.
+/// Generate a new ed25519 SSH keypair, usable both for git and as an age
+/// identity.
 ///
-/// If `passphrase` is provided, the private key is encrypted using
-/// bcrypt-pbkdf (standard OpenSSH encryption).
+/// See [`generate_post_quantum_keypair`] for a git-only post-quantum key.
 ///
 /// # Errors
 ///
 /// Returns `SSH_KEY_INVALID` if key generation or encryption fails.
 pub fn generate_keypair(passphrase: Option<&str>) -> Result<SshKeyPair, Error> {
-    let key = PrivateKey::random(&mut OsRng, Algorithm::Ed25519).map_err(|e| {
+    generate(Algorithm::Ed25519, passphrase)
+}
+
+/// Generate a new `ssh-mldsa44-ed25519` keypair: a post-quantum signature
+/// (ML-DSA-44) combined with ed25519. For git logins only; age has no use for
+/// it. The server needs `OpenSSH` 10.6 or an equivalent.
+///
+/// # Errors
+///
+/// Returns `SSH_KEY_INVALID` if key generation or encryption fails.
+pub fn generate_post_quantum_keypair(passphrase: Option<&str>) -> Result<SshKeyPair, Error> {
+    generate(Algorithm::MlDsa44Ed25519, passphrase)
+}
+
+/// Generate a keypair of the given kind.
+///
+/// If `passphrase` is provided, the private key is encrypted using
+/// bcrypt-pbkdf (standard OpenSSH encryption).
+fn generate(algorithm: Algorithm, passphrase: Option<&str>) -> Result<SshKeyPair, Error> {
+    let key = PrivateKey::random(&mut os_rng(), algorithm).map_err(|e| {
         Error::new(
             ErrorCode::SshKeyInvalid,
             format!("Key generation failed: {e}"),
@@ -50,7 +70,7 @@ pub fn generate_keypair(passphrase: Option<&str>) -> Result<SshKeyPair, Error> {
     })?;
 
     let final_key = match passphrase {
-        Some(pw) if !pw.is_empty() => key.encrypt(&mut OsRng, pw).map_err(|e| {
+        Some(pw) if !pw.is_empty() => key.encrypt(&mut os_rng(), pw).map_err(|e| {
             Error::new(
                 ErrorCode::SshKeyInvalid,
                 format!("Key encryption failed: {e}"),
@@ -192,12 +212,28 @@ pub fn is_encrypted(pem: &str) -> Result<bool, Error> {
 }
 
 #[cfg(test)]
+#[allow(deprecated)] // classic age recipients, still used by existing stores
 mod tests {
     use std::io::{Read, Write};
 
     use age::{Decryptor, Encryptor, ssh};
 
     use super::*;
+
+    #[test]
+    fn post_quantum_keypair_roundtrips_with_and_without_passphrase() {
+        for passphrase in [None, Some("pw")] {
+            let pair = generate_post_quantum_keypair(passphrase).expect("generate");
+            assert!(pair.public_key.starts_with("ssh-mldsa44-ed25519 "));
+            assert_eq!(
+                is_encrypted(&pair.private_key).unwrap(),
+                passphrase.is_some()
+            );
+            let pem = to_unencrypted_pem(&pair.private_key, passphrase.unwrap_or_default())
+                .expect("unlock");
+            assert_eq!(get_public_key(&pem).unwrap(), pair.public_key);
+        }
+    }
 
     #[test]
     fn generate_keypair_unencrypted() {

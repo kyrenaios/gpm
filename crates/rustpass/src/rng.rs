@@ -8,7 +8,16 @@
 //! rejection-sampled index helper. Shared by seal key generation and the
 //! password generator — the analogue of gopass's `pkg/pwgen/rand.go`.
 
+use getrandom::SysRng;
+use ssh_key::rand_core::UnwrapErr;
+
 use crate::error::{Error, ErrorCode};
+
+/// The OS CSPRNG as a `rand_core` RNG, for crates that take one. Panics if the
+/// OS RNG fails, which does not happen on a booted device.
+pub(crate) const fn os_rng() -> UnwrapErr<SysRng> {
+    UnwrapErr(SysRng)
+}
 
 /// Fill `out` with cryptographically-strong random bytes from the OS RNG.
 ///

@@ -7,8 +7,8 @@ scope: age
 
 # 003 — age Encryption
 
-> Status: Partial · Last verified: 2026-07-28 · Related: A001 Core shipped; hardware-key decryption
-> and post-quantum (PQ) decryption not yet done.
+> Status: Partial · Last verified: 2026-12-22 · Related: A001 Core shipped, including post-quantum
+> (PQ) keys; hardware-key decryption not yet done.
 
 ## 1. Introduction
 
@@ -26,8 +26,8 @@ the master key from being extracted.
 - **Jordan** is on age by default — the identity is their age identity, or an SSH private key they
   already keep in their dotfiles; after entering the passphrase once, they switch to fingerprint
   unlock. They very much want to decrypt with a YubiKey, so the key never leaves the hardware (in
-  flight). When they hit a post-quantum (PQ) or plugin-type key, what they want is for gpm to
-  recognize it and tell them plainly "not supported yet," not to masquerade it as a parse error.
+  flight). When they hit a plugin-type key, what they want is for gpm to recognize it and tell them
+  plainly "not supported yet," not to masquerade it as a parse error.
 - **Casey** never sees age — at vault setup they set a passphrase, and from then on it's fingerprint
   unlock. They won't engage with identities, let alone hardware keys.
 
@@ -42,8 +42,8 @@ the master key from being extracted.
 ### Functionality
 
 - age / SSH-private-key decryption + passphrase protection (shipped); encrypting to plugin keys
-  (shipped, desktop); recognizing PQ / plugin keys (shipped); decrypting with a hardware / plugin
-  identity (not done).
+  (shipped, desktop); post-quantum keys (shipped); recognizing plugin keys (shipped); decrypting
+  with a hardware / plugin identity (not done).
 
 ### Compatibility
 
@@ -56,7 +56,7 @@ the master key from being extracted.
 ### Adaptive
 
 - Plugin keys need a subprocess that runs on desktop but can't run on Android — so there it surfaces
-  a clear error; full PQ decryption is gated upstream.
+  a clear error.
 
 ### Security
 
@@ -70,10 +70,9 @@ See <./security.md>.
 ## 5. Open Questions & Key Decisions
 
 - How to settle the abstraction for hardware-key identities.
-- PQ route: wait for native upstream support, or implement it ourselves.
 
 ## 6. Roadmap
 
-- **Shipped:** age / SSH decryption, passphrase + biometrics, encrypting to plugin keys, recognizing
-  PQ / plugin keys.
-- **Next:** plugin-identity decryption, native Android YubiKey. **Blocked:** full PQ decryption.
+- **Shipped:** age / SSH decryption, passphrase + biometrics, encrypting to plugin keys,
+  post-quantum keys, recognizing plugin keys.
+- **Next:** plugin-identity decryption, native Android YubiKey.

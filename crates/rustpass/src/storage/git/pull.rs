@@ -18,7 +18,7 @@ use crate::storage::{
     AuthenticityResult, CancelToken, GitAuth, ProgressSender, SyncOutcome, SyncResult,
 };
 
-use super::{divergence, transport, util};
+use super::{divergence, ssh, transport, util};
 
 /// Pull (fetch + fast-forward only merge) from origin.
 ///
@@ -68,6 +68,7 @@ pub(super) fn pull_repo(
         }));
     };
 
+    let _ssh = ssh::AuthScope::enter(auth, cancel)?;
     let callbacks = transport::build_remote_callbacks(auth, cancel, progress);
 
     // Off mode: temp-ref fetch + fast-forward (divergence surfaced, not errored).

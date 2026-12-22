@@ -789,7 +789,33 @@ impl Store {
     ) -> Result<(), Error> {
         let (key, passphrase) =
             normalize_ssh_credential(&ssh_key, ssh_passphrase.as_deref()).await?;
-        self.probe_auth(GitAuth::from_ssh(&key, passphrase.as_deref()), cancel)
+        let host_key = self.config.load_repo_config().await?.ssh_host_key;
+        let auth = GitAuth::from_ssh(&key, passphrase.as_deref()).with_host_key(host_key);
+        self.probe_auth(auth, cancel).await
+    }
+
+    /// Trust `host_key` as the identity of this repository's SSH server from now
+    /// on. The caller must have shown it to the user
+    /// ([`probe_ssh_host`](crate::storage::probe_ssh_host)). Returns the
+    /// persisted [`RepoConfig`].
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorCode::SshHostKey`] if the key is malformed or the remote is not
+    /// SSH; otherwise config load/save errors.
+    pub async fn trust_ssh_host(&self, host_key: String) -> Result<RepoConfig, Error> {
+        crate::storage::git::ssh::validate_host_key(&host_key)?;
+        self.config
+            .update_repo_config(move |rc| {
+                if !is_ssh_url(&rc.url) {
+                    return Err(Error::new(
+                        ErrorCode::SshHostKey,
+                        "Only an SSH remote has a server identity to confirm",
+                    ));
+                }
+                rc.ssh_host_key = Some(host_key);
+                Ok(UpdateOutcome::Changed(rc.clone()))
+            })
             .await
     }
 }

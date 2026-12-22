@@ -20,5 +20,11 @@
   "verifying": "Verifying…",
   "verifyFailed": "Could not verify the new key against the remote.",
   "replaceFailed": "Replacing the key failed.",
-  "replacedToast": "SSH key replaced"
+  "replacedToast": "SSH key replaced",
+  "hostLabel": "Server identity",
+  "hostUnconfirmed": "This server hasn't been confirmed yet, so gpm won't connect to it.",
+  "hostCheck": "Check server",
+  "hostTrustedToast": "Server trusted",
+  "hostUnchangedToast": "Server identity unchanged",
+  "hostCheckFailed": "Could not check the server"
 }

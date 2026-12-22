@@ -18,7 +18,7 @@ import BaseAlert from "@/components/base/BaseAlert.vue";
 import BaseButton from "@/components/base/BaseButton.vue";
 import BaseIcon from "@/components/base/BaseIcon.vue";
 import BaseInput from "@/components/base/BaseInput.vue";
-import { resolveActiveRepoId, useWipeOnLeave } from "@/composables";
+import { resolveActiveRepoId, useSshHostTrust, useWipeOnLeave } from "@/composables";
 import { optionalPassphrase } from "@/utils/passphrase";
 import { CircleCheck, FileText, KeyRound } from "@lucide/vue";
 import { computed, onUnmounted, ref } from "vue";
@@ -27,6 +27,7 @@ import RepoAuthFields from "./RepoAuthFields.vue";
 import { isSshUrl as isSshRepoUrl } from "./url";
 
 const { t } = useI18n();
+const { confirmSshHost } = useSshHostTrust();
 
 const emit = defineEmits<{ done: [] }>();
 
@@ -164,6 +165,14 @@ async function onCreate() {
     // store is complete, skip straight to the (retry) push.
     const configured = await isConfigured();
     if (!configured) {
+      let hostKey: string | null = null;
+      if (hasRemote && isSshUrl.value) {
+        hostKey = await confirmSshHost(repoUrl.value.trim());
+        if (!hostKey) {
+          error.value = t("common.sshHost.declined");
+          return;
+        }
+      }
       // create_gpg_store seeds .gpg-id + .public-keys/<token> + gopass's init
       // commits. It does NOT push (deferred until the identity is durable) and
       // does NOT consume the staged identity (complete_setup_from_file does).
@@ -172,6 +181,7 @@ async function onCreate() {
         hasRemote && !isSshUrl.value ? pat.value || null : null,
         hasRemote && isSshUrl.value ? sshKey.value : null,
         hasRemote && isSshUrl.value ? optionalPassphrase(sshPassphrase.value) : null,
+        hostKey,
       );
 
       // GPG stores the S2K-locked armor byte-unchanged — no seal passphrase

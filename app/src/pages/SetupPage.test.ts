@@ -6,10 +6,12 @@ import { type RuntimePlatform } from "@/api";
 import {
   BACK_HANDLER_KEY,
   createBackHandlerRegistry,
+  createDialog,
   createPlatform,
   createScrollLockController,
   createSecureScreen,
   createToast,
+  DIALOG_KEY,
   PLATFORM_KEY,
   SCROLL_LOCK_KEY,
   SECURE_SCREEN_KEY,
@@ -62,9 +64,13 @@ describe("SetupPage", () => {
   // set_secure IPC doesn't disturb these tests' invoke mock queues. The claim's
   // real IPC behavior is covered in useSecureScreen / useSecureClaim tests.
   function mountPage(available = false, platform: RuntimePlatform = "linux") {
+    // SSH setups ask the user to confirm the server; answer yes.
+    const dialog = createDialog();
+    vi.spyOn(dialog.dialog, "confirm").mockResolvedValue(true);
     return mount(SetupPage, {
       global: {
         provide: {
+          [DIALOG_KEY]: dialog,
           [TOAST_KEY]: createToast(),
           [SECURE_SCREEN_KEY]: createSecureScreen({ available }),
           [PLATFORM_KEY]: createPlatform({ platform }),
@@ -166,6 +172,7 @@ describe("SetupPage", () => {
         pat: "my-token",
         sshKey: null,
         sshPassphrase: null,
+        sshHostKey: null,
       });
     });
 
@@ -610,13 +617,21 @@ describe("SetupPage", () => {
       );
     });
 
-    it("shows an unsupported alert for a post-quantum identity", async () => {
+    it("accepts a post-quantum identity and offers a passphrase for it", async () => {
       const wrapper = await mountAtStep2([]);
+      vi.mocked(invoke).mockResolvedValueOnce({
+        key_type: "post_quantum",
+        encrypted: false,
+        recipient: "age1pq1abc",
+      }); // validate_identity
 
       await wrapper.find('textarea[id="identity"]').setValue("AGE-SECRET-KEY-PQ-1XYZ");
       await flushPromises();
 
-      expect(wrapper.text()).toContain("Post-quantum age keys aren't supported");
+      expect(invoke).toHaveBeenCalledWith("validate_identity", {
+        identity: "AGE-SECRET-KEY-PQ-1XYZ",
+      });
+      expect(wrapper.find("#identity-passphrase").exists()).toBe(true);
     });
 
     it("shows an unsupported alert for an age-plugin identity", async () => {
@@ -1107,6 +1122,7 @@ describe("SetupPage", () => {
     it("calls clone_repo with SSH args for git@ URL", async () => {
       vi.mocked(invoke)
         .mockResolvedValueOnce(false) // is_repo_ready
+        .mockResolvedValueOnce("ssh-mldsa44-ed25519 SHA256:abc") // probe_ssh_host
         .mockResolvedValueOnce(undefined); // clone_repo
 
       const wrapper = mountPage();
@@ -1123,6 +1139,7 @@ describe("SetupPage", () => {
         pat: null,
         sshKey: "test-ssh-key",
         sshPassphrase: "mypass",
+        sshHostKey: "ssh-mldsa44-ed25519 SHA256:abc",
       });
     });
   });
@@ -1177,6 +1194,7 @@ describe("SetupPage", () => {
 
       expect(invoke).toHaveBeenCalledWith("generate_ssh_key", {
         passphrase: null,
+        postQuantum: false,
       });
       expect(wrapper.text()).toContain("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIgenerated");
     });

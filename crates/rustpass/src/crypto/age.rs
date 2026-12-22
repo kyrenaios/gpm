@@ -2,6 +2,10 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+// age 0.13 deprecates every classic (X25519 / SSH) recipient in favour of
+// post-quantum ones. gpm must keep reading and writing the stores that use them.
+#![allow(deprecated)]
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{BufReader, Read, Write};
@@ -16,12 +20,12 @@ use zeroize::Zeroizing;
 
 use crate::error::{Error, ErrorCode};
 
-/// A freshly generated native x25519 age identity plus its public recipient.
+/// A freshly generated native age identity plus its public recipient.
 ///
 /// `identity` is wrapped in [`Zeroizing`] so the secret is wiped when the value
 /// is dropped. The recipient is a public key, safe to store in plaintext.
 pub struct AgeIdentity {
-    /// The native x25519 secret identity (`AGE-SECRET-KEY-...`).
+    /// The native secret identity (`AGE-SECRET-KEY-...`).
     pub identity: Zeroizing<String>,
     /// The matching public recipient (`age1...`).
     pub recipient: String,
@@ -35,6 +39,19 @@ impl fmt::Debug for AgeIdentity {
             .field("identity", &"[REDACTED]")
             .field("recipient", &self.recipient)
             .finish()
+    }
+}
+
+/// Generate a new post-quantum hybrid (ML-KEM-768 + X25519) age identity and
+/// derive its public recipient — the `age-keygen -pq` equivalent. Every other
+/// recipient of a store that uses it must be post-quantum too: age refuses to
+/// mix them, since the weakest recipient decides a file's protection.
+#[must_use]
+pub fn generate_age_pq_identity() -> AgeIdentity {
+    let sk = age::pq::Identity::generate();
+    AgeIdentity {
+        identity: Zeroizing::new(sk.to_string().expose_secret().to_string()),
+        recipient: sk.to_public().to_string(),
     }
 }
 
@@ -81,7 +98,7 @@ pub async fn decrypt_file(
 
 /// Decrypt age-encrypted bytes using the given identity.
 ///
-/// Supports both native x25519 identities (`AGE-SECRET-KEY-...`) and SSH
+/// Supports native age identities (x25519 and post-quantum) and SSH
 /// private keys (OpenSSH or PEM format). Encrypted SSH keys require a
 /// passphrase to be provided via the `passphrase` parameter.
 ///
@@ -99,20 +116,9 @@ pub fn decrypt_bytes(
         .map_err(|_| Error::new(ErrorCode::InvalidIdentity, "Identity is not valid UTF-8"))?;
     let trimmed = identity_str.trim();
 
-    // Intercept post-quantum identities before the underlying age parser
-    // produces an opaque error. age has no native X-Wing (mlkem768x25519)
-    // decrypt yet (R008 Blocked); its `tagpq` recipient is encryption-only and
-    // a different PQ construction (ML-KEM-768+P-256, not X25519).
-    if trimmed.starts_with("AGE-SECRET-KEY-PQ-1") {
-        return Err(Error::new(
-            ErrorCode::PostQuantumNotSupported,
-            "Post-quantum (ML-KEM-768 / X-Wing) age keys aren't supported yet",
-        ));
-    }
-
     let identities: Vec<Box<dyn age::Identity + Send + Sync>> =
         if trimmed.starts_with("AGE-SECRET-KEY-") {
-            // x25519 path
+            // Native path: x25519 and post-quantum keys alike
             let identity_file = IdentityFile::from_buffer(identity_bytes).map_err(|_| {
                 Error::new(
                     ErrorCode::InvalidIdentity,
@@ -216,7 +222,7 @@ pub fn decrypt_bytes(
 
 /// Encrypt plaintext to one or more age recipients, returning binary ciphertext.
 ///
-/// Each recipient string may be a native x25519 public key (`age1...`), an SSH
+/// Each recipient string may be a native public key (`age1...` / `age1pq1...`), an SSH
 /// public key (`ssh-ed25519 ...` / `ssh-rsa ...`), or an age plugin recipient
 /// (`age1<plugin>1...`, e.g. `age1yubikey1...` from age-plugin-yubikey) — exactly
 /// as they appear in a gopass `.age-recipients` file. This
@@ -234,8 +240,8 @@ pub fn decrypt_bytes(
 /// # Errors
 ///
 /// Returns `InvalidIdentity` if the recipient list is empty or any recipient
-/// string cannot be parsed (unknown format, malformed SSH key). Returns
-/// `PostQuantumNotSupported` for a post-quantum recipient. Returns
+/// string cannot be parsed (unknown format, malformed SSH key), or the list
+/// mixes post-quantum and classic recipients. Returns
 /// `PluginUnavailable` if a required `age-plugin-<name>` binary is missing.
 /// Returns `DecryptFailed` if the age encryption step itself fails.
 pub fn encrypt_to_recipients(plaintext: &[u8], recipients: &[String]) -> Result<Vec<u8>, Error> {
@@ -249,19 +255,21 @@ pub fn encrypt_to_recipients(plaintext: &[u8], recipients: &[String]) -> Result<
     // Native/SSH recipients become individual age Recipient trait objects. Plugin
     // recipients are grouped by plugin name and wrapped one-per-plugin, because
     // the age plugin protocol drives a single `age-plugin-<name>` subprocess for
-    // all of that plugin's recipients at once. Post-quantum is rejected up front
-    // so it keeps a distinct, accurate error (its `age1pq1` prefix would
-    // otherwise parse as a plugin named `pq`).
+    // all of that plugin's recipients at once. Post-quantum is matched first:
+    // its `age1pq1` prefix would otherwise parse as a plugin named `pq`.
     let mut parsed: Vec<Box<dyn age::Recipient>> = Vec::with_capacity(recipients.len());
     let mut plugin_groups: BTreeMap<String, Vec<age::plugin::Recipient>> = BTreeMap::new();
 
     for recipient in recipients {
         let trimmed = recipient.trim();
         if trimmed.starts_with("age1pq1") {
-            return Err(Error::new(
-                ErrorCode::PostQuantumNotSupported,
-                "Post-quantum age recipients aren't supported yet",
-            ));
+            let r = age::pq::Recipient::from_str(trimmed).map_err(|_| {
+                Error::new(
+                    ErrorCode::InvalidIdentity,
+                    "Cannot parse post-quantum age recipient (age1pq1...) key",
+                )
+            })?;
+            parsed.push(Box::new(r));
         } else if let Ok(plugin_recipient) = age::plugin::Recipient::from_str(trimmed) {
             // A plugin recipient (`age1<plugin>1...`). Grouped by plugin name
             // because the protocol drives one `age-plugin-<name>` subprocess per
@@ -366,6 +374,11 @@ fn map_encrypt_error(err: age::EncryptError) -> Error {
         age::EncryptError::Plugin(_) => Error::new(
             ErrorCode::DecryptFailed,
             "An age plugin reported an error while wrapping the file key",
+        ),
+        age::EncryptError::IncompatibleRecipients { .. } => Error::new(
+            ErrorCode::InvalidIdentity,
+            "This store lists both post-quantum and classic recipients, which age \
+             can't combine. Make every recipient post-quantum, or none.",
         ),
         other => Error::new(
             ErrorCode::DecryptFailed,
@@ -805,13 +818,22 @@ fGNu+wyKxPnSU3svsuvrOdwwDKvfqCNyYK878qKAAaBqbGT1NJ8=
     }
 
     #[test]
-    fn decrypt_bytes_rejects_post_quantum_identity() {
-        let identity = b"AGE-SECRET-KEY-PQ-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ";
-        let err = decrypt_bytes(b"some data", identity, None).unwrap_err();
-        assert_eq!(
-            err.code, "POST_QUANTUM_NOT_SUPPORTED",
-            "PQ identity must be rejected as unsupported before age parsing"
+    fn post_quantum_roundtrip_to_several_recipients() {
+        let (a, b, stranger) = (
+            generate_age_pq_identity(),
+            generate_age_pq_identity(),
+            generate_age_pq_identity(),
         );
+        let ct =
+            encrypt_to_recipients(b"secret", &[a.recipient.clone(), b.recipient.clone()]).unwrap();
+        for id in [&a, &b] {
+            assert_eq!(
+                decrypt_bytes(&ct, id.identity.as_bytes(), None).unwrap(),
+                b"secret"
+            );
+        }
+        let err = decrypt_bytes(&ct, stranger.identity.as_bytes(), None).unwrap_err();
+        assert_eq!(err.code, "DECRYPT_FAILED");
     }
 
     // ── Plugin recipient (age-plugin-yubikey) tests ──────────────────────
@@ -901,19 +923,23 @@ fGNu+wyKxPnSU3svsuvrOdwwDKvfqCNyYK878qKAAaBqbGT1NJ8=
     }
 
     #[test]
-    fn encrypt_rejects_post_quantum_recipient_with_dedicated_error() {
-        // PQ must keep its own error even though `age1pq1` would otherwise parse
-        // as a plugin named `pq`.
-        let (_identity, native_recipient) = generate_keypair();
-        let err = encrypt_to_recipients(
-            b"secret",
-            &[
-                native_recipient,
-                "age1pq1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq".to_string(),
-            ],
-        )
-        .unwrap_err();
-        assert_eq!(err.code, "POST_QUANTUM_NOT_SUPPORTED");
+    fn encrypt_refuses_to_mix_post_quantum_and_classic_recipients() {
+        // A classic recipient would silently drop the file's PQ protection.
+        let (_identity, classic) = generate_keypair();
+        let pq = generate_age_pq_identity().recipient;
+        for pair in [[classic.clone(), pq.clone()], [pq, classic]] {
+            let err = encrypt_to_recipients(b"secret", &pair).unwrap_err();
+            assert_eq!(err.code, "INVALID_IDENTITY");
+            assert!(err.message.contains("post-quantum"), "{}", err.message);
+        }
+    }
+
+    #[test]
+    fn malformed_post_quantum_recipient_is_not_treated_as_a_plugin() {
+        // `age1pq1` would otherwise parse as a plugin named `pq`.
+        let bad = "age1pq1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq".to_string();
+        let err = encrypt_to_recipients(b"secret", &[bad]).unwrap_err();
+        assert_eq!(err.code, "INVALID_IDENTITY");
     }
 
     // ── Identity encryption tests ─────────────────────────────────────────

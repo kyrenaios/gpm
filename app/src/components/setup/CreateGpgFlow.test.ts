@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 import { invoke } from "@tauri-apps/api/core";
-import { flushPromises, mount } from "@vue/test-utils";
+import { mountWithApp } from "@/test/appTestUtils";
+import { flushPromises, type mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import CreateGpgFlow from "./CreateGpgFlow.vue";
 
@@ -101,6 +102,7 @@ describe("CreateGpgFlow", () => {
           pat: null,
           sshKey: null,
           sshPassphrase: null,
+          sshHostKey: null,
         });
         return undefined;
       },
@@ -111,7 +113,7 @@ describe("CreateGpgFlow", () => {
       },
     });
 
-    const wrapper = mount(CreateGpgFlow);
+    const wrapper = mountWithApp(CreateGpgFlow).wrapper;
     await flushPromises();
     await importAndVerify(wrapper);
 
@@ -149,6 +151,7 @@ describe("CreateGpgFlow", () => {
           pat: "my-pat",
           sshKey: null,
           sshPassphrase: null,
+          sshHostKey: null,
         });
         calls.push("create_gpg_store");
         return undefined;
@@ -163,7 +166,7 @@ describe("CreateGpgFlow", () => {
       },
     });
 
-    const wrapper = mount(CreateGpgFlow);
+    const wrapper = mountWithApp(CreateGpgFlow).wrapper;
     await flushPromises();
     await importAndVerify(wrapper);
     await wrapper.find('input[id="repo-url"]').setValue("https://example.com/r.git");
@@ -178,6 +181,7 @@ describe("CreateGpgFlow", () => {
 
   it("sends SSH auth for an SSH remote URL (passphrase verbatim)", async () => {
     mockInvoke({
+      probe_ssh_host: () => "ssh-mldsa44-ed25519 SHA256:abc",
       pick_identity_file: () => ({
         key_type: "gpg",
         encrypted: true,
@@ -197,6 +201,8 @@ describe("CreateGpgFlow", () => {
           // An opaque secret crosses byte-verbatim — a trim would re-key a
           // credential whose real passphrase carries whitespace.
           sshPassphrase: " pw ",
+          // Confirmed by the user before any credential is used.
+          sshHostKey: "ssh-mldsa44-ed25519 SHA256:abc",
         });
         return undefined;
       },
@@ -204,7 +210,7 @@ describe("CreateGpgFlow", () => {
       push_repo: () => undefined,
     });
 
-    const wrapper = mount(CreateGpgFlow);
+    const wrapper = mountWithApp(CreateGpgFlow).wrapper;
     await flushPromises();
     await importAndVerify(wrapper);
     await wrapper.find('input[id="repo-url"]').setValue("git@github.com:user/repo.git");
@@ -219,7 +225,7 @@ describe("CreateGpgFlow", () => {
   // ── validation ─────────────────────────────────────────────────────────
 
   it("requires a GPG key before creating", async () => {
-    const wrapper = mount(CreateGpgFlow);
+    const wrapper = mountWithApp(CreateGpgFlow).wrapper;
     await flushPromises();
     await submit(wrapper);
 
@@ -229,7 +235,7 @@ describe("CreateGpgFlow", () => {
 
   it("requires the S2K passphrase to be verified before creating", async () => {
     pickGpgKey();
-    const wrapper = mount(CreateGpgFlow);
+    const wrapper = mountWithApp(CreateGpgFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Import GPG key");
     // Picked but not verified.
@@ -258,7 +264,7 @@ describe("CreateGpgFlow", () => {
         throw { code: "STORE_ERROR", message: "disk full" };
       },
     });
-    const wrapper = mount(CreateGpgFlow);
+    const wrapper = mountWithApp(CreateGpgFlow).wrapper;
     await flushPromises();
     await importAndVerify(wrapper);
     await submit(wrapper);
@@ -288,7 +294,7 @@ describe("CreateGpgFlow", () => {
       },
     });
 
-    const wrapper = mount(CreateGpgFlow);
+    const wrapper = mountWithApp(CreateGpgFlow).wrapper;
     await flushPromises();
     await importAndVerify(wrapper);
     await wrapper.find('input[id="repo-url"]').setValue("https://example.com/r.git");
@@ -306,7 +312,7 @@ describe("CreateGpgFlow", () => {
 
   it("drops the staged identity when the picked key is removed", async () => {
     pickGpgKey();
-    const wrapper = mount(CreateGpgFlow);
+    const wrapper = mountWithApp(CreateGpgFlow).wrapper;
     await flushPromises();
     await clickButton(wrapper, "Import GPG key");
     expect(wrapper.text()).toContain("jordan@example.com");

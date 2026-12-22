@@ -14,7 +14,7 @@ use git2::Repository;
 use crate::error::{Error, ErrorCode};
 use crate::storage::GitAuth;
 
-use super::{transport, util};
+use super::{ssh, transport, util};
 
 /// Clone a git repository to a local directory.
 ///
@@ -35,6 +35,7 @@ pub(super) fn clone_repo(
     if url.starts_with("https://") {
         transport::ensure_https_ca_loaded()?;
     }
+    let _ssh = ssh::AuthScope::enter(auth, cancel)?;
     // Remove existing directory if present (re-clone)
     if dest.exists() {
         std::fs::remove_dir_all(dest)?;
@@ -195,6 +196,7 @@ pub(super) fn push_current_branch(
         return Ok(());
     };
 
+    let _ssh = ssh::AuthScope::enter(auth, cancel)?;
     let branch = util::head_branch(repo, "push")?;
 
     let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
