@@ -30,7 +30,12 @@
 //! we install a mock pinentry returning a fixed passphrase. gopass's recipient
 //! machinery rejects an arbitrary pasted recipient, so gpm's recipient is
 //! written directly into the store's recipients file — gopass's own format —
-//! which gopass honors on every insert.
+//! and then approved with `gopass recipients ack`: gopass 1.18+ pins a hash of
+//! that file and refuses to write while the two disagree.
+//!
+//! gopass 1.18+ generates post-quantum identities, older versions classic ones.
+//! age can't mix the two in one file, so stores listing gopass's own recipient
+//! give gpm a key of the same kind; both kinds are covered across versions.
 //!
 //! Skips gracefully when `gopass` is not on PATH.
 
@@ -46,7 +51,7 @@ mod tests {
     use rustpass::{GitAuth, Secret};
     use tempfile::TempDir;
 
-    use super::common::{encrypt_to_recipients, expect_fast_forwarded, generate_test_keypair};
+    use super::common::{expect_fast_forwarded, generate_test_keypair};
 
     /// Passphrase the mock pinentry hands back to gopass, and that gopass uses to
     /// protect the throwaway identity it generates. Its value is irrelevant; it
@@ -207,8 +212,46 @@ done
         // one recipient per line, trailing newline). gopass honors this on every
         // insert and does not normalize it away.
         std::fs::write(store_dir.join(".age-recipients"), format!("{recipient}\n")).unwrap();
+        ack_recipients(home.path());
 
         (home, store_dir)
+    }
+
+    /// Approve a hand-edited recipients file, as a user does after reviewing a
+    /// change made outside gopass. gopass 1.18+ refuses to write otherwise.
+    fn ack_recipients(home: &Path) {
+        let ack = gopass(home, &["--yes", "recipients", "ack"])
+            .output()
+            .unwrap();
+        assert!(
+            ack.status.success(),
+            "gopass recipients ack failed: {}",
+            String::from_utf8_lossy(&ack.stderr)
+        );
+    }
+
+    /// gpm's side of a store shared with gopass.
+    struct GpmKey {
+        identity: String,
+        recipient: String,
+    }
+
+    /// Generate a gpm key of the same kind (post-quantum or classic) as
+    /// `gopass_recipient`, since age refuses to encrypt to a mix of both.
+    fn generate_key_matching(gopass_recipient: &str) -> GpmKey {
+        if gopass_recipient.starts_with("age1pq1") {
+            let key = rustpass::crypto::generate_age_pq_identity();
+            GpmKey {
+                identity: key.identity.to_string(),
+                recipient: key.recipient.clone(),
+            }
+        } else {
+            let (identity, recipient) = generate_test_keypair();
+            GpmKey {
+                identity,
+                recipient,
+            }
+        }
     }
 
     /// `gopass insert -f <name>` reading `plaintext` from stdin — the same path a
@@ -464,9 +507,8 @@ done
             return;
         }
 
-        let (identity, recipient) = generate_test_keypair();
-        let (home, store_dir, _gopass_recipient) =
-            provision_gopass_store_with_gopass_recipient(&recipient);
+        let (home, store_dir, _gopass_recipient, GpmKey { identity, .. }) =
+            provision_gopass_store_with_gopass_recipient();
         // The helper rewrote `.age-recipients` to dual-recipient but did not
         // commit it; gpm clones HEAD, so commit first or gpm's clone would carry
         // only gopass's single-recipient file (mirrors provision_shared_bare_interop).
@@ -558,10 +600,11 @@ done
         bare_path: PathBuf,
         store_dir: PathBuf,
         gopass_recipient: String,
+        gpm_key: GpmKey,
     }
 
     /// Provision a [`SharedBareInterop`]: a dual-recipient gopass store (gopass's
-    /// own recipient + `gpm_recipient`), an empty bare repo, gopass wired to the
+    /// own recipient + gpm's), an empty bare repo, gopass wired to the
     /// bare as `origin`, the dual-recipient file committed and pushed so gpm's
     /// clone of the bare carries the SAME recipients (no recipients-file
     /// divergence across sync), and the bare HEAD pointed at gopass's branch.
@@ -571,9 +614,9 @@ done
     /// checked-out branch (`commit.rs:199` / `pull.rs:152`). A fresh
     /// `init --bare` defaults HEAD to the git compile-time default branch, which
     /// may not match gopass's; a silent mismatch makes gpm's push/pull no-op.
-    fn provision_shared_bare_interop(gpm_recipient: &str) -> SharedBareInterop {
-        let (home, store_dir, gopass_recipient) =
-            provision_gopass_store_with_gopass_recipient(gpm_recipient);
+    fn provision_shared_bare_interop() -> SharedBareInterop {
+        let (home, store_dir, gopass_recipient, gpm_key) =
+            provision_gopass_store_with_gopass_recipient();
         let store_str = store_dir.to_str().unwrap();
         // Commit the dual-recipient rewrite so it travels with the bootstrap
         // push — otherwise gpm clones gopass's single-recipient HEAD and the two
@@ -655,6 +698,7 @@ done
             bare_path,
             store_dir,
             gopass_recipient,
+            gpm_key,
         }
     }
 
@@ -687,15 +731,14 @@ done
             return;
         }
 
-        let (identity, gpm_recipient) = generate_test_keypair();
-        let env = provision_shared_bare_interop(&gpm_recipient);
+        let env = provision_shared_bare_interop();
 
         macro_rules! recipients_intact {
             () => {{
                 let recips =
                     std::fs::read_to_string(env.store_dir.join(".age-recipients")).unwrap();
                 assert!(
-                    recips.contains(gpm_recipient.as_str()),
+                    recips.contains(env.gpm_key.recipient.as_str()),
                     "gpm recipient dropped from .age-recipients:\n{recips}"
                 );
                 assert!(
@@ -713,7 +756,7 @@ done
             .configure(
                 env.bare_path.to_str().unwrap(),
                 &GitAuth::None,
-                &identity,
+                &env.gpm_key.identity,
                 None,
             )
             .await
@@ -817,10 +860,9 @@ done
     /// Like [`provision_gopass_store`], but captures gopass's own age recipient
     /// (so a planted file can be encrypted to it for gopass to decrypt) and
     /// lists BOTH gpm's and gopass's recipients in `.age-recipients`. Returns
-    /// the store dir plus gopass's recipient string.
-    fn provision_gopass_store_with_gopass_recipient(
-        gpm_recipient: &str,
-    ) -> (TempDir, PathBuf, String) {
+    /// the store dir, gopass's recipient string, and the gpm key generated to
+    /// match its kind.
+    fn provision_gopass_store_with_gopass_recipient() -> (TempDir, PathBuf, String, GpmKey) {
         let home = tempfile::tempdir().unwrap();
         install_mock_pinentry(home.path());
 
@@ -870,13 +912,15 @@ done
             .to_owned();
 
         // List both so either side can decrypt planted files.
+        let gpm_key = generate_key_matching(&gopass_recipient);
         std::fs::write(
             store_dir.join(".age-recipients"),
-            format!("{gpm_recipient}\n{gopass_recipient}\n"),
+            format!("{}\n{gopass_recipient}\n", gpm_key.recipient),
         )
         .unwrap();
+        ack_recipients(home.path());
 
-        (home, store_dir, gopass_recipient)
+        (home, store_dir, gopass_recipient, gpm_key)
     }
 
     /// Plant `plaintext` (a legacy `GOPASS-SECRET-1.0` blob) at
@@ -884,12 +928,14 @@ done
     /// both gopass (its own identity) and gpm (its identity) can decrypt it.
     /// Bypasses gopass's writer, which only emits the modern format — this is
     /// the only way to get gopass to *read* a legacy entry it never writes.
-    fn plant_legacy_entry(store: &Path, name: &str, plaintext: &[u8], recipients: &[&str]) {
+    fn plant_legacy_entry(store: &Path, name: &str, plaintext: &[u8], recipients: &[String]) {
         let file = store.join(format!("{name}.age"));
         if let Some(parent) = file.parent() {
             std::fs::create_dir_all(parent).unwrap();
         }
-        std::fs::write(&file, encrypt_to_recipients(plaintext, recipients)).unwrap();
+        let ciphertext = rustpass::crypto::encrypt_to_recipients(plaintext, recipients)
+            .expect("encrypt the planted entry");
+        std::fs::write(&file, ciphertext).unwrap();
     }
 
     /// `gopass show <name>`: decrypt through gopass's real parse cascade
@@ -919,9 +965,8 @@ done
             return;
         }
 
-        let (identity, recipient) = generate_test_keypair();
-        let (home, store_dir, gopass_recipient) =
-            provision_gopass_store_with_gopass_recipient(&recipient);
+        let (home, store_dir, gopass_recipient, gpm_key) =
+            provision_gopass_store_with_gopass_recipient();
 
         // One non-Password attribute per case so gopass's attribute sort and
         // gpm's source-order render can't diverge — the body compare is exact.
@@ -939,7 +984,7 @@ done
                 "GOPASS-SECRET-1.0\nPassword: hunter2\nUsername: alice",
             ),
         ];
-        let recipients: [&str; 2] = [&recipient, &gopass_recipient];
+        let recipients = [gpm_key.recipient, gopass_recipient];
         for (name, plaintext) in cases {
             plant_legacy_entry(&store_dir, name, plaintext.as_bytes(), &recipients);
         }
@@ -949,7 +994,12 @@ done
         let config_dir = tempfile::tempdir().unwrap();
         let store = Store::new(config_dir.path().to_path_buf(), None);
         store
-            .configure(store_dir.to_str().unwrap(), &GitAuth::None, &identity, None)
+            .configure(
+                store_dir.to_str().unwrap(),
+                &GitAuth::None,
+                &gpm_key.identity,
+                None,
+            )
             .await
             .expect("gpm clones and configures the gopass store");
 
@@ -1019,8 +1069,8 @@ done
         // gopass 1.17.4 silently skips X25519 recipients starting with `age1pq` or
         // `age1tag`. If this key matches, fscopy succeeds but only gopass can decrypt.
         // Remove this note once CI uses gopass >= 1.17.5 (gopasspw/gopass#3711).
-        let (identity, recipient) = generate_test_keypair();
-        let (home, store_dir, _) = provision_gopass_store_with_gopass_recipient(&recipient);
+        let (home, store_dir, _, GpmKey { identity, .. }) =
+            provision_gopass_store_with_gopass_recipient();
 
         // gopass fscopy uploads a file as a base64 attachment. The source file's
         // basename becomes the Content-Disposition filename (secFromBytes), so

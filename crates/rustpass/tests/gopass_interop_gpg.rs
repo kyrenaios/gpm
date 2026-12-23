@@ -412,7 +412,8 @@ done
     /// --crypto gpg --storage gitfs` + a bootstrap commit. Returns `(home,
     /// store_dir, identity_armor, recipient_token)` — `identity_armor` is the
     /// exported secret key and `recipient_token` the literal string gopass wrote
-    /// into `.gpg-id` (`0x` + last 16 hex of the primary fingerprint).
+    /// into `.gpg-id` (the full primary fingerprint since gopass 1.18, `0x` +
+    /// its last 16 hex before).
     fn provision_gopass_gpg_store_with(
         ecc: bool,
         passphrase: Option<&str>,
@@ -647,8 +648,8 @@ done
     /// `gopass_interop::gpm_decrypts_secrets_written_by_real_gopass`.
     ///
     /// Also pins recipient-token agreement: the id gpm derives from the exported
-    /// key (`identity_recipient`, `0x` + last 16 hex) must byte-match the token
-    /// gopass wrote into `.gpg-id` — a case/length drift here would silently
+    /// key (`identity_recipient`, `0x` + last 16 hex) must name the same key
+    /// as the token gopass wrote into `.gpg-id` — a case drift here would silently
     /// break `.public-keys/<token>` resolution on a non-gopass-created store.
     #[tokio::test]
     async fn gpm_decrypts_gpg_secret_written_by_real_gopass() {
@@ -1130,9 +1131,11 @@ done
 
     /// **Recipient-token case (gopass compatibility, #41).** The id gpm derives
     /// from a key (`identity_recipient`, `0x` + last 16 hex of the primary
-    /// fingerprint) must byte-match the token gopass writes into `.gpg-id` and
-    /// uses as the `.public-keys/<token>` filename. gopass/gpg emit UPPERCASE hex
-    /// (`gpg --with-colons`'s fpr field, and gopass's `Key.ID()` = `0x` + that);
+    /// fingerprint) must name the same key, in the same case, as the token gopass
+    /// writes into `.gpg-id` and uses as the `.public-keys/<token>` filename.
+    /// gopass before 1.18 writes that same `0x` form; 1.18+ writes the full
+    /// fingerprint, which must then end in gpm's 16 digits. gopass/gpg emit
+    /// UPPERCASE hex (`gpg --with-colons`'s fpr field);
     /// rpgp's `Fingerprint` Display is lowercase, so gpm canonicalizes to
     /// uppercase in `fingerprint_hex` — this pins that agreement end-to-end
     /// against the real gopass binary. (Reading an existing store already worked:
@@ -1149,9 +1152,17 @@ done
         let derived = GpgBackend
             .identity_recipient(&identity_armor, None)
             .expect("derive recipient from exported key");
-        assert_eq!(
-            derived, recipient_token,
-            "gpm-derived recipient token must match gopass's .gpg-id token (both uppercase)"
+        let long_id = derived
+            .strip_prefix("0x")
+            .expect("gpm derives a 0x-prefixed long key id");
+        assert_eq!(long_id.len(), 16, "gpm derives a 16-digit long key id");
+        let gopass_hex = recipient_token
+            .strip_prefix("0x")
+            .unwrap_or(&recipient_token);
+        assert!(
+            gopass_hex.ends_with(long_id),
+            "gpm-derived recipient {derived} must match gopass's .gpg-id token \
+             {recipient_token} (both uppercase)"
         );
     }
 
@@ -1184,10 +1195,20 @@ done
         std::fs::write(store_dir.join(".gpg-id"), format!("{gpm_token}\n")).unwrap();
         std::fs::write(store_dir.join(format!(".public-keys/{gpm_token}")), pubkey).unwrap();
         commit_worktree(home.path(), &store_dir);
+        // gopass 1.18+ pins a hash of `.gpg-id` and refuses to write after an
+        // outside edit until the user approves it.
+        let ack = gopass(home.path(), &["--yes", "recipients", "ack"])
+            .output()
+            .unwrap();
+        assert!(
+            ack.status.success(),
+            "gopass recipients ack failed: {}",
+            String::from_utf8_lossy(&ack.stderr)
+        );
 
         // gopass must resolve the gpm-written recipient to encrypt — its
         // case-sensitive fingerprint-suffix match succeeds because gpm emits
-        // uppercase (#41), so gpm_token == gopass_token.
+        // uppercase (#41).
         let mut cmd = gopass(home.path(), &["insert", "-f", "gen/x"]);
         cmd.stdin(Stdio::piped())
             .stdout(Stdio::piped())
